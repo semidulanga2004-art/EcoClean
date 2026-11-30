@@ -1,25 +1,44 @@
+using System.Collections;
 using System.Collections.Generic;
+using EcoClean.Victory;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class SortingManager : MonoBehaviour
+/// <summary>Owns sorting, progress and the two-area completion flow.</summary>
+public sealed class SortingManager : MonoBehaviour
 {
     public static SortingManager Instance { get; private set; }
 
     [Header("Sorting UI")]
     public TMP_Text scoreText;
     public TMP_Text feedbackText;
-
     [Header("Park Cleaning Progress")]
     [SerializeField] private TMP_Text progressText;
     [SerializeField] private Image progressFill;
 
-    private readonly HashSet<int> cleanedWasteIds = new HashSet<int>();
+    private readonly HashSet<int> cleanedArea1 = new HashSet<int>();
+    private readonly HashSet<int> cleanedArea2 = new HashSet<int>();
     private WasteItem selectedWaste;
+    private PlayerMovement player;
+    private Area2EntranceGate entranceGate;
     private int score;
-    private int totalWaste;
-    private int cleanedWaste;
+    private int totalArea1;
+    private int totalArea2;
+    private bool area1Complete;
+    private bool area2Complete;
+    private bool completionUiOpen;
+
+    private CanvasGroup popupGroup;
+    private RectTransform popupCard;
+    private TMP_Text popupTitle;
+    private TMP_Text popupBody;
+    private TMP_Text popupButtonText;
+    private Button popupButton;
+    private int area1PopupPhase;
 
     private void Awake()
     {
@@ -28,114 +47,339 @@ public class SortingManager : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-
         Instance = this;
     }
 
     private void Start()
     {
-        totalWaste = FindObjectsByType<WasteItem>(FindObjectsSortMode.None).Length;
+        player = FindFirstObjectByType<PlayerMovement>();
+        entranceGate = FindFirstObjectByType<Area2EntranceGate>();
+        totalArea1 = CountWaste(ParkArea.Area1);
+        totalArea2 = CountWaste(ParkArea.Area2);
         UpdateScore();
         UpdateProgress();
-
-        if (feedbackText != null)
-        {
-            feedbackText.text = "Select waste, then select a bin.";
-        }
+        if (feedbackText != null) feedbackText.text = "Select waste, then select a bin.";
     }
+
+    private void Update() => UpdateProgress();
 
     private void OnDestroy()
     {
-        if (Instance == this)
-        {
-            Instance = null;
-        }
+        if (Instance == this) Instance = null;
     }
 
     public void SelectWaste(WasteItem waste)
     {
-        if (waste == null)
-        {
-            return;
-        }
-
+        if (waste == null || completionUiOpen) return;
         selectedWaste = waste;
-        if (feedbackText != null)
-        {
-            feedbackText.text = "Selected: " + waste.category;
-        }
+        if (feedbackText != null) feedbackText.text = "Selected: " + waste.category;
     }
 
     public void TrySort(SortingBin bin)
     {
-        if (bin == null)
+        if (completionUiOpen) return;
+        if (bin == null || selectedWaste == null)
         {
+            if (feedbackText != null) feedbackText.text = "Select a waste item first!";
             return;
         }
 
-        if (selectedWaste == null)
+        if (bin.area != selectedWaste.area)
         {
-            if (feedbackText != null)
-            {
-                feedbackText.text = "Select a waste item first!";
-            }
-
+            if (feedbackText != null) feedbackText.text = "Use the sorting station in this area.";
+            selectedWaste = null;
             return;
         }
 
-        if (selectedWaste.category == bin.acceptsCategory)
+        if (bin.acceptsCategory == selectedWaste.category)
         {
+            WasteItem sortedWaste = selectedWaste;
             score += 10;
-            if (cleanedWasteIds.Add(selectedWaste.GetInstanceID()))
-            {
-                cleanedWaste++;
-            }
-
-            Destroy(selectedWaste.gameObject);
-            if (feedbackText != null)
-            {
-                feedbackText.text = "Correct! +10 points";
-            }
+            HashSet<int> cleaned = sortedWaste.area == ParkArea.Area2 ? cleanedArea2 : cleanedArea1;
+            cleaned.Add(sortedWaste.GetInstanceID());
+            Destroy(sortedWaste.gameObject);
+            if (feedbackText != null) feedbackText.text = "Correct! +10 points";
         }
         else
         {
             score -= 5;
-            if (feedbackText != null)
-            {
-                feedbackText.text = "Wrong bin! -5 points";
-            }
+            if (feedbackText != null) feedbackText.text = "Wrong bin! -5 points";
         }
 
         selectedWaste = null;
         UpdateScore();
         UpdateProgress();
+        CheckCompletion();
+    }
+
+    private void CheckCompletion()
+    {
+        if (!area1Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1)
+        {
+            area1Complete = true;
+            area1PopupPhase = 0;
+            if (feedbackText != null) feedbackText.text = "Area 1 is clean!";
+            ShowArea1Completion();
+        }
+
+        if (!area2Complete && totalArea2 > 0 && cleanedArea2.Count >= totalArea2)
+        {
+            area2Complete = true;
+            int completedCount = cleanedArea1.Count + cleanedArea2.Count;
+            int totalCount = totalArea1 + totalArea2;
+            float percentage = completedCount * 100f / Mathf.Max(1, totalCount);
+            VictoryResultsHandoff.Set(score, completedCount, totalCount, percentage);
+            if (feedbackText != null) feedbackText.text = "AREA 2 COMPLETE! " + cleanedArea2.Count + " / " + totalArea2;
+            ShowArea2Completion();
+        }
+    }
+
+    private void ShowArea1Completion()
+    {
+        BuildCompletionUiIfNeeded();
+        completionUiOpen = true;
+        area1PopupPhase = 1;
+        popupTitle.text = "CONGRATULATIONS!";
+        popupBody.text = "You've successfully cleaned Area 1!\n\nYour hard work has made this park beautiful again.";
+        popupButtonText.text = "CONTINUE";
+        ShowPopup();
+        if (player != null) player.SetMovementLocked(true);
+    }
+
+    private void AdvanceArea1Popup()
+    {
+        if (area1PopupPhase == 1)
+        {
+            area1PopupPhase = 2;
+            popupTitle.text = "AREA 2 IS READY!";
+            popupBody.text = "Continue your environmental adventure through the gate.";
+            popupButtonText.text = "OPEN THE GATE";
+            StartCoroutine(AnimatePopupIn());
+            return;
+        }
+
+        popupButton.interactable = false;
+        StartCoroutine(ClosePopupAndOpenGate());
+    }
+
+    private IEnumerator ClosePopupAndOpenGate()
+    {
+        yield return AnimatePopupOut();
+        completionUiOpen = false;
+        if (entranceGate == null) entranceGate = FindFirstObjectByType<Area2EntranceGate>();
+        if (entranceGate != null)
+        {
+            entranceGate.Unlock();
+            while (entranceGate.IsAnimating) yield return null;
+        }
+        if (player != null) player.SetMovementLocked(false);
+        popupButton.interactable = true;
+    }
+
+    private void ShowArea2Completion()
+    {
+        BuildCompletionUiIfNeeded();
+        completionUiOpen = true;
+        if (player != null) player.SetMovementLocked(true);
+        popupButton.gameObject.SetActive(false);
+        popupTitle.text = "AREA 2 COMPLETE!";
+        popupBody.text = "Amazing work! You've cleaned the whole park.\n\nYour results are ready.";
+        ShowPopup();
+        popupButton.gameObject.SetActive(false);
+        StartCoroutine(LoadVictoryAfterCelebration());
+    }
+
+    private IEnumerator LoadVictoryAfterCelebration()
+    {
+        yield return new WaitForSecondsRealtime(2.6f);
+        yield return AnimatePopupOut();
+        SceneManager.LoadScene("Victory");
+    }
+
+    private void BuildCompletionUiIfNeeded()
+    {
+        if (popupGroup != null) return;
+
+        GameObject canvasObject = new GameObject("Area Completion Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        canvasObject.transform.SetParent(transform, false);
+        Canvas canvas = canvasObject.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 50;
+        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        if (EventSystem.current == null)
+        {
+            GameObject eventSystem = new GameObject("Area Completion EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            eventSystem.transform.SetParent(transform, false);
+        }
+
+        GameObject overlay = new GameObject("Completion Overlay", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        overlay.transform.SetParent(canvasObject.transform, false);
+        RectTransform overlayRect = overlay.GetComponent<RectTransform>();
+        Stretch(overlayRect);
+        overlay.GetComponent<Image>().color = new Color(0.018f, 0.055f, 0.045f, 0.78f);
+        popupGroup = overlay.GetComponent<CanvasGroup>();
+        popupGroup.alpha = 0f;
+        popupGroup.interactable = false;
+        popupGroup.blocksRaycasts = false;
+
+        GameObject card = new GameObject("Completion Card", typeof(RectTransform), typeof(Image));
+        card.transform.SetParent(overlay.transform, false);
+        popupCard = card.GetComponent<RectTransform>();
+        popupCard.anchorMin = popupCard.anchorMax = new Vector2(0.5f, 0.5f);
+        popupCard.pivot = new Vector2(0.5f, 0.5f);
+        popupCard.sizeDelta = new Vector2(760f, 480f);
+        popupCard.anchoredPosition = Vector2.zero;
+        card.GetComponent<Image>().color = new Color(0.055f, 0.19f, 0.145f, 1f);
+
+        GameObject accent = new GameObject("Card Accent", typeof(RectTransform), typeof(Image));
+        accent.transform.SetParent(card.transform, false);
+        RectTransform accentRect = accent.GetComponent<RectTransform>();
+        accentRect.anchorMin = new Vector2(0f, 1f);
+        accentRect.anchorMax = new Vector2(1f, 1f);
+        accentRect.pivot = new Vector2(0.5f, 1f);
+        accentRect.sizeDelta = new Vector2(0f, 10f);
+        accentRect.anchoredPosition = Vector2.zero;
+        accent.GetComponent<Image>().color = new Color(0.52f, 0.82f, 0.43f, 1f);
+
+        popupTitle = CreatePopupText(card.transform, "Completion Title", new Vector2(0f, 125f), new Vector2(660f, 82f), 42f, FontStyles.Bold, new Color(0.93f, 0.98f, 0.83f, 1f), TextAlignmentOptions.Center);
+        popupBody = CreatePopupText(card.transform, "Completion Message", new Vector2(0f, 15f), new Vector2(630f, 190f), 26f, FontStyles.Normal, Color.white, TextAlignmentOptions.Center);
+
+        GameObject buttonObject = new GameObject("Continue Button", typeof(RectTransform), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(card.transform, false);
+        RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+        buttonRect.anchorMin = buttonRect.anchorMax = new Vector2(0.5f, 0f);
+        buttonRect.pivot = new Vector2(0.5f, 0f);
+        buttonRect.sizeDelta = new Vector2(270f, 68f);
+        buttonRect.anchoredPosition = new Vector2(0f, 44f);
+        Image buttonImage = buttonObject.GetComponent<Image>();
+        buttonImage.color = new Color(0.47f, 0.74f, 0.36f, 1f);
+        popupButton = buttonObject.GetComponent<Button>();
+        popupButton.targetGraphic = buttonImage;
+        ColorBlock colors = popupButton.colors;
+        colors.normalColor = new Color(0.47f, 0.74f, 0.36f, 1f);
+        colors.highlightedColor = new Color(0.59f, 0.84f, 0.45f, 1f);
+        colors.pressedColor = new Color(0.32f, 0.61f, 0.27f, 1f);
+        popupButton.colors = colors;
+        popupButton.onClick.AddListener(AdvanceArea1Popup);
+        popupButtonText = CreatePopupText(buttonObject.transform, "Button Label", Vector2.zero, Vector2.zero, 23f, FontStyles.Bold, new Color(0.035f, 0.12f, 0.085f, 1f), TextAlignmentOptions.Center);
+        Stretch(popupButtonText.rectTransform);
+        popupButtonText.text = "CONTINUE";
+    }
+
+    private static TMP_Text CreatePopupText(Transform parent, string name, Vector2 position, Vector2 size, float fontSize, FontStyles style, Color color, TextAlignmentOptions alignment)
+    {
+        GameObject textObject = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(parent, false);
+        RectTransform rect = textObject.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
+        if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
+        text.fontSize = fontSize;
+        text.fontStyle = style;
+        text.color = color;
+        text.alignment = alignment;
+        text.textWrappingMode = TextWrappingModes.Normal;
+        return text;
+    }
+
+    private void ShowPopup()
+    {
+        popupGroup.gameObject.SetActive(true);
+        popupButton.gameObject.SetActive(true);
+        popupGroup.alpha = 0f;
+        popupGroup.interactable = true;
+        popupGroup.blocksRaycasts = true;
+        popupCard.localScale = Vector3.one * 0.84f;
+        StartCoroutine(AnimatePopupIn());
+    }
+
+    private IEnumerator AnimatePopupIn()
+    {
+        if (popupGroup == null) yield break;
+        popupGroup.gameObject.SetActive(true);
+        popupGroup.interactable = false;
+        popupGroup.blocksRaycasts = true;
+        float elapsed = 0f;
+        while (elapsed < 0.38f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / 0.38f);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            popupGroup.alpha = t;
+            popupCard.localScale = Vector3.one * Mathf.Lerp(0.84f, 1f, eased);
+            yield return null;
+        }
+        popupGroup.alpha = 1f;
+        popupCard.localScale = Vector3.one;
+        popupGroup.interactable = true;
+    }
+
+    private IEnumerator AnimatePopupOut()
+    {
+        if (popupGroup == null) yield break;
+        popupGroup.interactable = false;
+        popupGroup.blocksRaycasts = false;
+        float startingAlpha = popupGroup.alpha;
+        float elapsed = 0f;
+        while (elapsed < 0.22f)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / 0.22f);
+            popupGroup.alpha = Mathf.Lerp(startingAlpha, 0f, t);
+            popupCard.localScale = Vector3.Lerp(Vector3.one, Vector3.one * 0.94f, t);
+            yield return null;
+        }
+        popupGroup.alpha = 0f;
+        popupGroup.gameObject.SetActive(false);
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static int CountWaste(ParkArea area)
+    {
+        int count = 0;
+        foreach (WasteItem item in FindObjectsByType<WasteItem>(FindObjectsSortMode.None))
+        {
+            if (item != null && item.isActiveAndEnabled && item.gameObject.activeInHierarchy && item.area == area) count++;
+        }
+        return count;
     }
 
     private void UpdateScore()
     {
-        if (scoreText != null)
-        {
-            scoreText.text = "<size=68%><color=#A9CDB7><b>SCORE</b></color></size>\n<size=140%><color=#EAF8EE><b>" + score + "</b></color></size>";
-        }
+        if (scoreText != null) scoreText.text = "<size=68%><color=#A9CDB7><b>SCORE</b></color></size>\n<size=140%><color=#EAF8EE><b>" + score + "</b></color></size>";
     }
 
     private void UpdateProgress()
     {
-        int percentage = totalWaste > 0
-            ? Mathf.RoundToInt((float)cleanedWaste / totalWaste * 100f)
-            : 0;
+        if (progressText == null && progressFill == null) return;
+        ParkArea active = GetActiveArea();
+        int cleaned = active == ParkArea.Area2 ? cleanedArea2.Count : cleanedArea1.Count;
+        int total = active == ParkArea.Area2 ? totalArea2 : totalArea1;
+        int percentage = total > 0 ? Mathf.RoundToInt(cleaned * 100f / total) : 0;
+        if (progressText != null) progressText.text = "AREA " + (active == ParkArea.Area2 ? "2" : "1") + " CLEANED: " + cleaned + " / " + total + " (" + percentage + "%)";
+        if (progressFill != null) progressFill.fillAmount = total > 0 ? Mathf.Clamp01((float)cleaned / total) : 0f;
+    }
 
-        if (progressText != null)
-        {
-            progressText.text = "PARK CLEANED: " + cleanedWaste + " / " + totalWaste
-                + "\n<size=85%><color=#B8D7C4>" + percentage + "% COMPLETE</color></size>";
-        }
-
-        if (progressFill != null)
-        {
-            progressFill.fillAmount = totalWaste > 0
-                ? Mathf.Clamp01((float)cleanedWaste / totalWaste)
-                : 0f;
-        }
+    private ParkArea GetActiveArea()
+    {
+        if (player == null) player = FindFirstObjectByType<PlayerMovement>();
+        if (player == null) return ParkArea.Area1;
+        if (entranceGate == null) entranceGate = FindFirstObjectByType<Area2EntranceGate>();
+        float entryX = entranceGate != null ? entranceGate.transform.position.x : 25f;
+        return player.transform.position.x >= entryX + 0.55f ? ParkArea.Area2 : ParkArea.Area1;
     }
 }

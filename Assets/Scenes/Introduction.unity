@@ -817,7 +817,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f22aee899bff4248be00de953854c02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IntroductionController
-  gameplaySceneName: Gameplay
+  gameplaySceneName: Gameplay_Level1_Repaired
   fadeGroup: {fileID: 1198635018}
   fadeInDuration: 0.6
   fadeOutDuration: 0.5

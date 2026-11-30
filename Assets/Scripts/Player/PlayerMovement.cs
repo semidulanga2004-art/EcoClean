@@ -57,6 +57,7 @@ public sealed class PlayerMovement : MonoBehaviour
     private bool warnedAboutMoveAction;
     private bool warnedAboutCamera;
     private bool warnedAboutAnimator;
+    private bool movementLocked;
 
     private bool touchingClimbable;
     private Vector3 climbableNormal;
@@ -92,6 +93,12 @@ public sealed class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        if (movementLocked)
+        {
+            UpdateAnimator(0f);
+            return;
+        }
+
         Vector2 moveInput = ReadMoveInput();
         moveInput = Vector2.ClampMagnitude(moveInput, 1f);
 
@@ -157,6 +164,16 @@ public sealed class PlayerMovement : MonoBehaviour
         }
 
         MoveWithGravity(moveDirection * moveSpeed);
+    }
+
+    public void SetMovementLocked(bool locked)
+    {
+        movementLocked = locked;
+        if (locked)
+        {
+            verticalVelocity = 0f;
+            UpdateAnimator(0f);
+        }
     }
 
     private void UpdateSwimState()

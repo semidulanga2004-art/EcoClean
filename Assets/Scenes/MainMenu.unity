@@ -1639,7 +1639,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
   instructionsPanel: {fileID: 1469473515}
-  gameplaySceneName: Gameplay
+  gameplaySceneName: Gameplay_Level1_Repaired
 --- !u!4 &1249170215
 Transform:
   m_ObjectHideFlags: 0
