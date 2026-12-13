@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 /// After the first run, edit the prefabs directly (every block is its own prefab); re-running overwrites them.
 /// Layout: junction centre at the origin, roads along X and Z, ground top at y = 0, pavements at y = 0.12.
 /// </summary>
-public static class EcoCityBuilder
+public static partial class EcoCityBuilder
 {
     private const string ModelRoot = "Assets/Models/Environment/City/";
     private const string PrefabRoot = "Assets/Prefabs/Environment/City/";
@@ -63,7 +63,6 @@ public static class EcoCityBuilder
             sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             foreach (string f in new[] { "Materials", "Textures", "Audio", "Meshes" }) Dir(ModelRoot + f);
             foreach (string f in new[] { "Props", "Blocks" }) Dir(PrefabRoot + f);
-            Dir("Assets/Scenes/Environment/City");
 
             string meshPath = ModelRoot + "Meshes/CityMeshes.asset";
             AssetDatabase.DeleteAsset(meshPath);
@@ -227,76 +226,6 @@ public static class EcoCityBuilder
     private static int RandInt(int a, int b) => rng.Next(a, b);
 
     // ---------------------------------------------------------------- audio
-
-    private static void MakeAudio()
-    {
-        System.Random n = new System.Random(7);
-        float Noise() => (float)(n.NextDouble() * 2.0 - 1.0);
-
-        float[] Lowpass(float[] src, float k) { float y = 0; for (int i = 0; i < src.Length; i++) { y += (src[i] - y) * k; src[i] = y; } return src; }
-
-        Clips["ambience"] = Wav("CityAmbience", 12f, 22050, (t, i, len) => 0f, buf =>
-        {
-            for (int i = 0; i < buf.Length; i++) buf[i] = Noise();
-            Lowpass(buf, 0.04f);
-            for (int i = 0; i < buf.Length; i++)
-            {
-                float t = i / 22050f;
-                buf[i] = buf[i] * 2.2f + 0.18f * Mathf.Sin(2 * Mathf.PI * 60f * t) + 0.1f * Mathf.Sin(2 * Mathf.PI * 90f * t);
-                foreach (float s in new[] { 1.5f, 4.2f, 7.4f, 10.1f })
-                {
-                    float d = t - s;
-                    if (d > 0 && d < 0.35f) buf[i] += 0.12f * Mathf.Sin(2 * Mathf.PI * (2400f + 900f * d) * t) * Mathf.Sin(Mathf.PI * d / 0.35f);
-                }
-            }
-        }, loop: true);
-
-        Clips["car"] = Wav("EngineCar", 1f, 22050, null, buf =>
-        {
-            for (int i = 0; i < buf.Length; i++)
-            {
-                float t = i / 22050f; float v = 0;
-                for (int h = 1; h <= 6; h++) v += Mathf.Sin(2 * Mathf.PI * 70f * h * t) / h;
-                buf[i] = v * 0.3f + Noise() * 0.03f;
-            }
-        });
-        Clips["bus"] = Wav("EngineBus", 1f, 22050, null, buf =>
-        {
-            for (int i = 0; i < buf.Length; i++)
-            {
-                float t = i / 22050f; float v = 0;
-                for (int h = 1; h <= 8; h++) v += Mathf.Sin(2 * Mathf.PI * 44f * h * t) / h;
-                buf[i] = v * 0.34f + Noise() * 0.05f;
-            }
-        });
-        Clips["beep"] = Wav("WalkBeep", 1f, 22050, null, buf =>
-        {
-            for (int i = 0; i < buf.Length; i++)
-            {
-                float t = i / 22050f; float p = t % 0.5f;
-                buf[i] = p < 0.12f ? Mathf.Sin(2 * Mathf.PI * 1000f * t) * Mathf.Sin(Mathf.PI * p / 0.12f) * 0.5f : 0f;
-            }
-        });
-        Clips["rumble"] = Wav("TrainRumble", 3f, 22050, null, buf =>
-        {
-            for (int i = 0; i < buf.Length; i++) buf[i] = Noise();
-            Lowpass(buf, 0.03f);
-            for (int i = 0; i < buf.Length; i++)
-            {
-                float t = i / 22050f;
-                buf[i] = buf[i] * 3f + 0.25f * Mathf.Sin(2 * Mathf.PI * 38f * t) + 0.12f * Mathf.Sin(2 * Mathf.PI * 57f * t);
-            }
-        }, loop: true);
-        Clips["chime"] = Wav("StationChime", 1.6f, 22050, null, buf =>
-        {
-            for (int i = 0; i < buf.Length; i++)
-            {
-                float t = i / 22050f;
-                float f = t < 0.7f ? 660f : 523f; float local = t < 0.7f ? t : t - 0.7f;
-                buf[i] = Mathf.Sin(2 * Mathf.PI * f * t) * Mathf.Exp(-local * 4f) * 0.5f;
-            }
-        });
-    }
 
     private static AudioClip Wav(string name, float seconds, int rate, Func<float, int, int, float> unused, Action<float[]> fill, bool loop = false)
     {
@@ -473,23 +402,7 @@ public static class EcoCityBuilder
         Material lampBody = C("LampBody", .11f, .11f, .11f);
         Material lampOff = Unlit("SignalLamp", new Color(.1f, .1f, .1f));
 
-        // Traffic light pole with vehicle head (+z) and pedestrian head (+x).
-        GameObject tl = new GameObject("TrafficLight");
-        Cube("Pole", tl.transform, new Vector3(0, 2.25f, 0), new Vector3(.25f, 4.5f, .25f), lampBody);
-        Cube("Vehicle head", tl.transform, new Vector3(0, 4.7f, 0), new Vector3(.75f, 1.9f, .5f), C("SignalHousing", .08f, .08f, .08f), false);
-        Renderer[] lamps = new Renderer[3];
-        for (int i = 0; i < 3; i++) lamps[i] = Sph("Lamp" + i, tl.transform, new Vector3(0, 5.3f - i * .6f, .27f), .22f, lampOff).GetComponent<Renderer>();
-        Cube("Pedestrian head", tl.transform, new Vector3(.33f, 3.1f, 0), new Vector3(.45f, .9f, .4f), C("SignalHousing", .08f, .08f, .08f), false);
-        Renderer pedStop = Sph("PedStop", tl.transform, new Vector3(.56f, 3.3f, 0), .15f, lampOff).GetComponent<Renderer>();
-        Renderer pedWalk = Sph("PedWalk", tl.transform, new Vector3(.56f, 2.95f, 0), .15f, lampOff).GetComponent<Renderer>();
-        pedStop.transform.localScale = pedWalk.transform.localScale = Vector3.one * .3f;
-        TrafficLightHead head = tl.AddComponent<TrafficLightHead>();
-        Set(head, "red", p => p.objectReferenceValue = lamps[0]);
-        Set(head, "yellow", p => p.objectReferenceValue = lamps[1]);
-        Set(head, "green", p => p.objectReferenceValue = lamps[2]);
-        Set(head, "pedStop", p => p.objectReferenceValue = pedStop);
-        Set(head, "pedWalk", p => p.objectReferenceValue = pedWalk);
-        Props["TrafficLight"] = SavePrefab(tl, PrefabRoot + "Props/TrafficLight.prefab");
+        MakeTrafficLight();
 
         GameObject lamp = new GameObject("StreetLamp");
         Cube("Pole", lamp.transform, new Vector3(0, 2.6f, 0), new Vector3(.2f, 5.2f, .2f), lampBody);
@@ -525,82 +438,9 @@ public static class EcoCityBuilder
         Label(shelter.transform, "BUS", new Vector3(2.7f, 3.5f, .83f), 180f, 4f, Color.white);
         Props["BusShelter"] = SavePrefab(shelter, PrefabRoot + "Props/BusShelter.prefab");
 
-        Material trunk = C("Trunk", .48f, .29f, .14f);
-        GameObject round = new GameObject("Tree_Round");
-        Cyl("Trunk", round.transform, new Vector3(0, 1f, 0), .22f, 2f, trunk);
-        Sph("Crown", round.transform, new Vector3(0, 3.1f, 0), 1.8f, C("Leaf", .25f, .6f, .17f));
-        Sph("Crown top", round.transform, new Vector3(.7f, 3.9f, .3f), 1.2f, C("LeafLight", .42f, .76f, .24f));
-        Props["TreeRound"] = SavePrefab(round, PrefabRoot + "Props/Tree_Round.prefab");
-
-        GameObject pine = new GameObject("Tree_Pine");
-        Cyl("Trunk", pine.transform, new Vector3(0, 1f, 0), .2f, 2f, trunk);
-        for (int i = 0; i < 3; i++) Sph("Tier", pine.transform, new Vector3(0, 2.6f + i * 1.2f, 0), 1.5f - i * .4f, C("Pine", .18f, .49f, .23f));
-        Props["TreePine"] = SavePrefab(pine, PrefabRoot + "Props/Tree_Pine.prefab");
-
-        MakeVehicle("Car", 3.4f, false);
-        MakeVehicle("Van", 4.4f, false);
-        MakeVehicle("Bus", 8.5f, true);
-
-        GameObject ped = new GameObject("Pedestrian");
-        Material shirt = C("PedShirt", .2f, .5f, .85f);
-        Cube("Torso", ped.transform, new Vector3(0, 1.15f, 0), new Vector3(.5f, .7f, .3f), shirt, false);
-        Sph("Head", ped.transform, new Vector3(0, 1.75f, 0), .22f, C("Skin", .94f, .73f, .6f));
-        Transform legL = Group("Leg L", ped.transform); legL.localPosition = new Vector3(-.12f, .8f, 0);
-        Transform legR = Group("Leg R", ped.transform); legR.localPosition = new Vector3(.12f, .8f, 0);
-        Cube("Mesh", legL, new Vector3(0, -.4f, 0), new Vector3(.18f, .8f, .2f), C("PedTrousers", .2f, .22f, .3f), false);
-        Cube("Mesh", legR, new Vector3(0, -.4f, 0), new Vector3(.18f, .8f, .2f), C("PedTrousers", .2f, .22f, .3f), false);
-        CapsuleCollider cap = ped.AddComponent<CapsuleCollider>(); cap.center = new Vector3(0, .9f, 0); cap.radius = .3f; cap.height = 1.8f;
-        Rigidbody prb = ped.AddComponent<Rigidbody>(); prb.isKinematic = true; prb.useGravity = false;
-        CityPedestrian cp = ped.AddComponent<CityPedestrian>();
-        Set(cp, "leftLeg", p => p.objectReferenceValue = legL);
-        Set(cp, "rightLeg", p => p.objectReferenceValue = legR);
-        Props["Pedestrian"] = SavePrefab(ped, PrefabRoot + "Props/Pedestrian.prefab");
-    }
-
-    private static void MakeVehicle(string kind, float length, bool bus)
-    {
-        GameObject v = new GameObject(kind);
-        Material tyre = C("Tyre", .08f, .08f, .08f);
-        Material glass = C("VehicleGlass", .75f, .9f, .97f, .6f);
-        float width = bus ? 2.3f : 1.7f;
-        if (bus)
-        {
-            Cube("Body", v.transform, new Vector3(0, 1.75f, 0), new Vector3(length, 2.5f, width), C("BusBody", .95f, .76f, .17f), false);
-            Cube("Windows", v.transform, new Vector3(0, 2.35f, 0), new Vector3(length - .3f, .8f, width + .04f), glass, false);
-            Cube("Stripe", v.transform, new Vector3(0, 1.1f, 0), new Vector3(length + .02f, .25f, width + .04f), C("BusStripe", .2f, .55f, .3f), false);
-            Label(v.transform, "ECO 42", new Vector3(length / 2f + .02f, 2.9f, 0), -90f, 2f, Color.black);
-        }
-        else if (kind == "Van")
-        {
-            Cube("Body", v.transform, new Vector3(0, 1.15f, 0), new Vector3(length, 1.5f, width), C("VanBody", .93f, .93f, .93f), false);
-            Cube("Cab glass", v.transform, new Vector3(length / 2f - .65f, 1.7f, 0), new Vector3(1.3f, .7f, width + .03f), glass, false);
-        }
-        else
-        {
-            Cube("Body", v.transform, new Vector3(0, .8f, 0), new Vector3(length, .9f, width), C("CarBody", .89f, .29f, .29f), false);
-            Cube("Cabin", v.transform, new Vector3(-.2f, 1.5f, 0), new Vector3(1.9f, .7f, width - .1f), glass, false);
-        }
-
-        v.transform.Find("Body").name = "Body";
-        foreach (float x in bus ? new[] { -2.8f, 2.8f } : new[] { -length / 3f, length / 3f })
-            foreach (float z in new[] { -1f, 1f })
-                Cyl("Wheel", v.transform, new Vector3(x, .4f, z * (width / 2f)), .4f, .3f, tyre, false, new Vector3(90f, 0, 0));
-        foreach (float z in new[] { -.55f, .55f })
-        {
-            Cube("Headlight", v.transform, new Vector3(length / 2f + .02f, bus ? .9f : .85f, z * (width / 1.7f)), new Vector3(.08f, .2f, .3f), Unlit("Headlight", new Color(1f, .96f, .75f)), false);
-            Cube("Tail light", v.transform, new Vector3(-length / 2f - .02f, bus ? .9f : .85f, z * (width / 1.7f)), new Vector3(.08f, .2f, .3f), Unlit("TailLight", new Color(.9f, .1f, .1f)), false);
-        }
-
-        BoxCollider bc = v.AddComponent<BoxCollider>();
-        bc.center = new Vector3(0, bus ? 1.6f : 1f, 0);
-        bc.size = new Vector3(length, bus ? 3.2f : 1.9f, width);
-        Rigidbody rb = v.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
-        AudioSource engine = Audio(v, bus ? Clips["bus"] : Clips["car"], 0.2f, true, 45f);
-        CityVehicle cv = v.AddComponent<CityVehicle>();
-        Set(cv, "length", p => p.floatValue = length);
-        Set(cv, "isBus", p => p.boolValue = bus);
-        Set(cv, "engine", p => p.objectReferenceValue = engine);
-        Props[kind] = SavePrefab(v, PrefabRoot + "Props/" + kind + ".prefab");
+        MakeTrees();
+        MakeVehicles();
+        MakePeople();
     }
 
     // ---------------------------------------------------------------- blocks
@@ -842,8 +682,9 @@ public static class EcoCityBuilder
             float x = -8 - Rand(0, 36), z = -8 - Rand(0, 36);
             if (Mathf.Abs(x + 26) < 2.6f || Mathf.Abs(z + 26) < 2.6f) continue;
             if (Mathf.Pow((x + 36) / 10.2f, 2) + Mathf.Pow((z + 34) / 7.2f, 2) < 1f) continue;
-            GameObject tree = Spawn(Props[RandInt(0, 10) < 3 ? "TreePine" : "TreeRound"], t, new Vector3(x, Pave, z), Rand(0, 360));
-            tree.transform.localScale = Vector3.one * Rand(.9f, 1.5f);
+            int kind = RandInt(0, 10);
+            GameObject tree = Spawn(Props[kind < 2 ? "TreePine" : kind < 4 ? "TreeBirch" : kind < 5 ? "Bush" : "TreeRound"], t, new Vector3(x, Pave, z), Rand(0, 360));
+            tree.transform.localScale = Vector3.one * (kind == 4 ? Rand(1f, 1.6f) : Rand(.9f, 1.4f));
         }
         for (int i = 0; i < 70; i++)
         {
@@ -861,6 +702,13 @@ public static class EcoCityBuilder
         Cube("Fence N", t, new Vector3(-25, Pave + .5f, -46.2f), new Vector3(42f, 1f, .15f), fence, true);
         Cube("Fence W", t, new Vector3(-46.2f, Pave + .5f, -25), new Vector3(.15f, 1f, 42f), fence, true);
         StreetTrees(t, -1, -1);
+        GameObject birds = new GameObject("Birdsong");
+        birds.transform.SetParent(t, false);
+        birds.transform.localPosition = new Vector3(-26f, 4f, -26f);
+        AudioSource birdSource = birds.AddComponent<AudioSource>();
+        birdSource.clip = Clips["birds"]; birdSource.loop = true; birdSource.playOnAwake = true; birdSource.spatialBlend = 1f;
+        birdSource.rolloffMode = AudioRolloffMode.Linear; birdSource.minDistance = 8f; birdSource.maxDistance = 45f;
+        ZoneAudio(birds, 0, .6f);
         SavePrefab(park, PrefabRoot + "Blocks/CityBlock_Park.prefab");
     }
 
@@ -903,26 +751,7 @@ public static class EcoCityBuilder
         Cube("Platform sign", t, new Vector3(17f, -2.6f, 22.7f), new Vector3(6f, 1.1f, .15f), C("MetroBlue", .1f, .3f, .65f), false);
         Label(t, "EXIT", new Vector3(8.1f, -2.6f, 15f), -90f, 6f, new Color(.3f, 1f, .5f));
 
-        GameObject train = new GameObject("Train");
-        train.transform.SetParent(t, false);
-        train.transform.localPosition = new Vector3(70f, TrackFloor + .3f, 24.5f);
-        Material trainBody = C("TrainBody", .9f, .91f, .94f);
-        for (int i = 0; i < 3; i++)
-        {
-            float x = (i - 1) * 8.2f;
-            Cube("Car " + i, train.transform, new Vector3(x, 1.6f, 0), new Vector3(8f, 3.1f, 2.7f), trainBody);
-            Cube("Stripe " + i, train.transform, new Vector3(x, 1.1f, 0), new Vector3(8.02f, .35f, 2.72f), C("TrainStripe", .15f, .55f, .3f), false);
-            Cube("Windows " + i, train.transform, new Vector3(x, 2.2f, 0), new Vector3(7.5f, .9f, 2.74f), C("TrainWindow", .5f, .75f, .9f, .7f), false);
-            Cube("Door " + i, train.transform, new Vector3(x, 1.3f, -1.37f), new Vector3(1.6f, 2.2f, .06f), C("TrainDoor", .25f, .28f, .33f), false);
-        }
-        AudioSource rumble = Audio(train, Clips["rumble"], 0f, true, 50f);
-        GameObject chimeObj = new GameObject("Chime");
-        chimeObj.transform.SetParent(train.transform, false);
-        AudioSource chime = Audio(chimeObj, Clips["chime"], .8f, true, 40f, false);
-        chime.loop = false;
-        SubwayTrain st = train.AddComponent<SubwayTrain>();
-        Set(st, "rumble", p => p.objectReferenceValue = rumble);
-        Set(st, "chime", p => p.objectReferenceValue = chime);
+        BuildTrainAndCrowd(t);
         SavePrefab(sw, PrefabRoot + "Blocks/CitySubway.prefab");
     }
 
@@ -962,11 +791,10 @@ public static class EcoCityBuilder
                 CityVehicle cv = v.GetComponent<CityVehicle>();
                 Set(cv, "lane", p => p.intValue = li);
                 Set(cv, "startS", p => p.floatValue = s);
-                Transform body = v.transform.Find("Body");
                 Material tint = bus ? C(li % 2 == 0 ? "BusBody" : "BusBodyRed", li % 2 == 0 ? .95f : .88f, li % 2 == 0 ? .76f : .27f, li % 2 == 0 ? .17f : .27f)
                                     : kind == "Van" ? C("VanBody" + (k % 3), palette[(li + k) % 7].r, palette[(li + k) % 7].g, palette[(li + k) % 7].b)
                                                     : C("CarBody" + (li * 3 + k) % 7, palette[(li * 3 + k) % 7].r, palette[(li * 3 + k) % 7].g, palette[(li * 3 + k) % 7].b);
-                if (body != null) body.GetComponent<MeshRenderer>().sharedMaterial = tint;
+                foreach (MeshRenderer mr in v.transform.Find("Paint").GetComponentsInChildren<MeshRenderer>()) mr.sharedMaterial = tint;
                 (RoadAxis axis, int sign, float offset) lane = lanes[li];
                 float along = lane.sign * s;
                 v.transform.localPosition = lane.axis == RoadAxis.X ? new Vector3(along, .02f, lane.offset) : new Vector3(lane.offset, .02f, along);
@@ -977,7 +805,7 @@ public static class EcoCityBuilder
         foreach ((RoadAxis axis, float dist) in new[] { (RoadAxis.X, 7.2f), (RoadAxis.X, -7.2f), (RoadAxis.Z, 7.2f), (RoadAxis.Z, -7.2f) })
             foreach (float start in new[] { -5.5f, 5.5f })
             {
-                GameObject p = Spawn(Props["Pedestrian"], people, Vector3.zero);
+                GameObject p = Spawn(Props["Pedestrian" + RandInt(0, OutfitNames.Length)], people, Vector3.zero);
                 CityPedestrian cp = p.GetComponent<CityPedestrian>();
                 Set(cp, "crossesRoad", sp => sp.enumValueIndex = (int)axis);
                 Set(cp, "crossingDistance", sp => sp.floatValue = dist);
@@ -1003,7 +831,12 @@ public static class EcoCityBuilder
         spawn.transform.localPosition = new Vector3(7.5f, .2f, 6.6f);
         GameObject amb = new GameObject("City ambience");
         amb.transform.SetParent(level.transform, false);
-        Audio(amb, Clips["ambience"], .3f, false);
+        AudioSource ambSource = amb.AddComponent<AudioSource>();
+        ambSource.clip = Clips["city"]; ambSource.loop = true; ambSource.playOnAwake = true; ambSource.spatialBlend = 0f;
+        ZoneAudio(amb, 0, .3f);
+        GameObject zones = new GameObject("Audio zones");
+        zones.transform.SetParent(level.transform, false);
+        zones.AddComponent<CityAudioZones>();
         SavePrefab(level, PrefabRoot + "EcoCityLevel.prefab");
     }
 

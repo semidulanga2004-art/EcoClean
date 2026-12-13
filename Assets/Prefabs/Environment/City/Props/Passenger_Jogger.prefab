@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &4102709347537827690
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2792932376759413009, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8882623799172952370, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      propertyPath: m_Name
+      value: Passenger_Jogger
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8882623799172952370, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7736646674861130228}
+  m_SourcePrefab: {fileID: 100100000, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+--- !u!95 &4859576909794554548 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 8907960744722826718, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+  m_PrefabInstance: {fileID: 4102709347537827690}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &4875897710769129048 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8882623799172952370, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+  m_PrefabInstance: {fileID: 4102709347537827690}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7736646674861130228
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4875897710769129048}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51cde7f4377543446aaca85473240a57, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EcoClean.Environment.StationPassenger
+  animator: {fileID: 4859576909794554548}
+  walkSpeed: 1.5

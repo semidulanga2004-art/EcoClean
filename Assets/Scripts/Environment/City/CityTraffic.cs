@@ -135,7 +135,7 @@ namespace EcoClean.Environment
 
             if (v.S > laneHalfLength) v.Show(false);
             else Place(v);
-            v.UpdateEngine(cruiseSpeed);
+            v.Animate(cruiseSpeed, dt);
         }
 
         private CityVehicle LeaderOf(CityVehicle v)

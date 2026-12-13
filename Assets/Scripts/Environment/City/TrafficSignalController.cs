@@ -15,6 +15,7 @@ namespace EcoClean.Environment
         [Tooltip("A pedestrian may only start crossing when at least this many seconds of red remain.")]
         [SerializeField, Min(1f)] private float crossingSeconds = 6f;
         [SerializeField] private AudioSource walkBeep;
+        [SerializeField, Range(0f, 1f)] private float beepVolume = 0.35f;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly Color Dim = new Color(0.1f, 0.1f, 0.1f, 1f);
@@ -42,6 +43,8 @@ namespace EcoClean.Environment
                 timer -= Duration(phase);
                 phase = (phase + 1) % 6;
             }
+
+            if (walkBeep != null) walkBeep.volume = beepVolume * CityAudioZones.Surface;
 
             if (phase != appliedPhase)
             {

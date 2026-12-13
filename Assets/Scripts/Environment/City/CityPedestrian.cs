@@ -11,10 +11,11 @@ namespace EcoClean.Environment
         [SerializeField] private float crossingDistance = 7.2f;
         [SerializeField] private float kerbOffset = 5.5f;
         [SerializeField] private float startOffset = -5.5f;
-        [SerializeField, Min(0.5f)] private float walkSpeed = 2f;
+        [SerializeField, Min(0.5f)] private float walkSpeed = 1.6f;
         [SerializeField, Min(0f)] private float laneSpacing = 0.7f;
-        [SerializeField] private Transform leftLeg;
-        [SerializeField] private Transform rightLeg;
+        [SerializeField] private Animator animator;
+
+        private static readonly int SpeedParameter = Animator.StringToHash("Speed");
 
         private TrafficSignalController signals;
         private float across;
@@ -66,10 +67,9 @@ namespace EcoClean.Environment
             {
                 Vector3 look = crossesRoad == RoadAxis.X ? new Vector3(0, 0, direction) : new Vector3(direction, 0, 0);
                 transform.rotation = Quaternion.LookRotation(parent != null ? parent.TransformDirection(look) : look);
-                float swing = Mathf.Sin(Time.time * 8f) * 30f;
-                if (leftLeg != null) leftLeg.localRotation = Quaternion.Euler(swing, 0f, 0f);
-                if (rightLeg != null) rightLeg.localRotation = Quaternion.Euler(-swing, 0f, 0f);
             }
+
+            if (animator != null) animator.SetFloat(SpeedParameter, direction != 0 ? 1f : 0f, 0.1f, Time.deltaTime);
         }
     }
 }
