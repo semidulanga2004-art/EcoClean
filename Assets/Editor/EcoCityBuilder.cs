@@ -32,6 +32,8 @@ public static partial class EcoCityBuilder
     private static Mesh cube, cylinder, sphere;
     private static Mesh firstCityMesh;
     private static System.Random rng;
+    private static List<Vector3> doorCollector;
+    private static List<Vector3> plazaShopDoors = new List<Vector3>();
 
     private static readonly string[] FacadeNames = { "Clay", "Sky", "Lilac", "Sand", "Mint", "Rose", "Slate" };
     private static readonly Color[] FacadeColors =
@@ -366,6 +368,7 @@ public static partial class EcoCityBuilder
         Cube("Awning", g, new Vector3(0, 3.1f, d / 2f + 0.8f), new Vector3(w - 0.6f, 0.25f, 1.7f), awning, false, new Vector3(8f, 0, 0));
         Cube("Sign board", g, new Vector3(0, 4.1f, d / 2f + 0.1f), new Vector3(w * .6f, 0.8f, 0.2f), C("SignCream", .99f, .95f, .82f), false);
         Label(g, ShopNames[(ci * 3 + floors) % ShopNames.Length], new Vector3(0, 4.1f, d / 2f + 0.22f), 180f, 4f, new Color(.15f, .15f, .15f));
+        doorCollector?.Add(g.TransformPoint(new Vector3(w / 2f - 1.5f, 0, d / 2f + .15f)));
     }
 
     private static void RowX(Transform parent, int sx, int sz, float from, float to)
@@ -485,7 +488,7 @@ public static partial class EcoCityBuilder
             (46f, 250f, -46f, 46f, "Grass E"), (-250f, -46f, -46f, 46f, "Grass W")
         })
         {
-            Slab(roads.transform, n, x0, x1, z0, z1, -.02f, .3f, grass);
+            Slab(roads.transform, n, x0, x1, z0, z1, -.06f, .3f, grass);
         }
         // Road X and Z cut through the grass strips visually (asphalt is above the grass top).
         for (float i = -120f; i < 120f; i += 5f)
@@ -554,6 +557,7 @@ public static partial class EcoCityBuilder
             Spawn(Props["StreetLamp"], roads.transform, new Vector3(4.9f, Pave, d), 90f);
             Spawn(Props["StreetLamp"], roads.transform, new Vector3(-4.9f, Pave, -d), -90f);
         }
+        RoadTunnelsAndBoundary(roads.transform);
         SavePrefab(roads, PrefabRoot + "Blocks/CityRoads.prefab");
 
         // Plaza block with the metro entrance and its stairwell.
@@ -564,7 +568,10 @@ public static partial class EcoCityBuilder
         Slab(pt, "Plaza north", HoleX0, HoleX1, HoleZ1, 46, Pave, .5f, plaza);
         Slab(pt, "Plaza east", HoleX1, 46, 4, 46, Pave, .5f, plaza);
         MetroEntrance(pt);
-        RowX(pt, 1, 1, 26, 46); RowZ(pt, 1, 1, 26, 46); Towers(pt, 1, 1);
+        doorCollector = plazaShopDoors = new List<Vector3>();
+        RowX(pt, 1, 1, 26, 46);
+        doorCollector = null;
+        RowZ(pt, 1, 1, 26, 46); Towers(pt, 1, 1);
         Spawn(Props["BusShelter"], pt, new Vector3(5.4f, Pave, 24f), -90f);
         for (int i = 0; i < 3; i++)
         {
@@ -619,6 +626,41 @@ public static partial class EcoCityBuilder
     {
         public RoadAxis axis; public int side;
         public CrossSpec(RoadAxis a, int s) { axis = a; side = s; }
+    }
+
+    // Road tunnels at the four road ends hide where vehicles leave and re-enter; invisible walls close the city.
+    private static void RoadTunnelsAndBoundary(Transform parent)
+    {
+        Material concrete = C("RoadTunnel", .58f, .56f, .53f), dark = C("TunnelDark", .13f, .13f, .15f);
+        const float near = 60f, far = 82.5f, half = 7f, height = 6f;
+        foreach (int sign in new[] { 1, -1 })
+            foreach (bool alongX in new[] { true, false })
+            {
+                Vector3 P(float along, float lateral, float y) => alongX ? new Vector3(sign * along, y, lateral) : new Vector3(lateral, y, sign * along);
+                Vector3 S(float along, float lateral, float y) => alongX ? new Vector3(along, y, lateral) : new Vector3(lateral, y, along);
+                Transform tun = Group("Road tunnel", parent);
+                float mid = (near + far) / 2f, len = far - near;
+                foreach (float side in new[] { -1f, 1f })
+                    Cube("Tunnel wall", tun, P(mid, side * (half + .5f), height / 2f), S(len, 1f, height), concrete);
+                Cube("Tunnel roof", tun, P(mid, 0, height + .5f), S(len, half * 2f + 2f, 1f), concrete);
+                Cube("Tunnel lining", tun, P(mid + .5f, 0, height - .05f), S(len - 1f, half * 2f, .1f), dark, false);
+                Cube("Tunnel end", tun, P(far + .5f, 0, (height + 1f) / 2f), S(1f, half * 2f + 2f, height + 1f), dark);
+                Cube("Portal band", tun, P(near - .3f, 0, height + .3f), S(.6f, half * 2f + 2.4f, 1.6f), C("PortalBand", .75f, .72f, .66f), false);
+                GameObject block = new GameObject("Player blocker");
+                block.transform.SetParent(tun, false);
+                block.transform.localPosition = P(near + 4f, 0, height / 2f);
+                block.AddComponent<BoxCollider>().size = S(1f, half * 2f, height);
+
+                // City edge on this side, leaving the road opening covered by the tunnel.
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    GameObject wall = new GameObject("City boundary");
+                    wall.transform.SetParent(parent, false);
+                    float from = half, to = near + .5f, centre = side * (from + to) / 2f;
+                    wall.transform.localPosition = P(near + .5f, centre, 4f);
+                    wall.AddComponent<BoxCollider>().size = S(1f, to - from, 8f);
+                }
+            }
     }
 
     private static void AddRail(Transform parent, Vector3 pos, Vector3 size, Material m)
@@ -692,7 +734,11 @@ public static partial class EcoCityBuilder
             if (Mathf.Abs(x + 26) < 2.2f || Mathf.Abs(z + 26) < 2.2f || Mathf.Pow((x + 36) / 10.6f, 2) + Mathf.Pow((z + 34) / 7.6f, 2) < 1f) continue;
             Color[] cols = { new Color(1f, .44f, .65f), new Color(1f, .82f, .25f), Color.white, new Color(.69f, .42f, 1f) };
             Color c = cols[i % 4];
-            Sph("Flower", t, new Vector3(x, Pave + .2f, z), .22f, C("Flower" + i % 4, c.r, c.g, c.b));
+            Transform flower = Group("Flower", t);
+            flower.localPosition = new Vector3(x, Pave, z);
+            Cyl("Stem", flower, new Vector3(0, .15f, 0), .015f, .3f, C("FlowerStem", .25f, .55f, .18f), false);
+            Sph("Blossom", flower, new Vector3(0, .32f, 0), .07f, C("Flower" + i % 4, c.r, c.g, c.b));
+            Sph("Leaf", flower, new Vector3(.05f, .1f, 0), .045f, C("FlowerStem", .25f, .55f, .18f));
         }
         foreach ((float x, float z, float yaw) in new[] { (-26f, -21.5f, 180f), (-26f, -30.5f, 0f), (-21.5f, -26f, -90f), (-30.5f, -26f, 90f), (-12f, -8.6f, 0f), (-8.6f, -12f, 90f) })
             Spawn(Props["Bench"], t, new Vector3(x, Pave, z), yaw);
@@ -721,18 +767,38 @@ public static partial class EcoCityBuilder
         Material concrete = C("MetroConcrete", .5f, .5f, .5f);
         Material dark = C("TunnelDark", .13f, .13f, .15f);
         Slab(t, "Platform floor", 8, 26, 8, 23, HallFloor, .5f, tile);
-        Slab(t, "Track bed", -42, 72, 23, 26, TrackFloor, .5f, C("TrackBed", .33f, .31f, .28f));
+        Slab(t, "Track bed", -62, 94, 23, 26, TrackFloor, .5f, C("TrackBed", .33f, .31f, .28f));
         Cube("Hall wall W", t, new Vector3(7.85f, (HallFloor + -.4f) / 2f, 15.5f), new Vector3(.3f, 5.6f, 15f), wallTile);
         Cube("Hall wall E", t, new Vector3(26.15f, (HallFloor + -.4f) / 2f, 15.5f), new Vector3(.3f, 5.6f, 15f), wallTile);
         Cube("Hall wall S", t, new Vector3(17f, (HallFloor + -.4f) / 2f, 7.85f), new Vector3(18.6f, 5.6f, .3f), wallTile);
         Cube("Platform edge", t, new Vector3(17f, HallFloor + .02f, 22.7f), new Vector3(18f, .04f, .5f), C("PlatformEdge", .96f, .82f, .2f), false);
-        Cube("Tunnel back wall", t, new Vector3(17f, (TrackFloor + -.4f) / 2f, 26.15f), new Vector3(114f, 6.5f, .3f), dark);
-        Cube("Tunnel ceiling W", t, new Vector3(-17f, -3f, 24.5f), new Vector3(50f, .4f, 3.4f), dark);
-        Cube("Tunnel ceiling E", t, new Vector3(49f, -3f, 24.5f), new Vector3(46f, .4f, 3.4f), dark);
-        Cube("Tunnel wall W front", t, new Vector3(-17f, (TrackFloor - 3f) / 2f, 22.9f), new Vector3(50f, 3.9f, .3f), dark);
-        Cube("Tunnel wall E front", t, new Vector3(49f, (TrackFloor - 3f) / 2f, 22.9f), new Vector3(46f, 3.9f, .3f), dark);
+        Cube("Tunnel back wall", t, new Vector3(16f, (TrackFloor + -.4f) / 2f, 26.15f), new Vector3(156f, 6.5f, .3f), dark);
+        Cube("Tunnel ceiling W", t, new Vector3(-27f, -3f, 24.5f), new Vector3(70f, .4f, 3.4f), dark);
+        Cube("Tunnel ceiling E", t, new Vector3(60f, -3f, 24.5f), new Vector3(68f, .4f, 3.4f), dark);
+        Cube("Tunnel wall W front", t, new Vector3(-27f, (TrackFloor - 3f) / 2f, 22.9f), new Vector3(70f, 3.9f, .3f), dark);
+        Cube("Tunnel wall E front", t, new Vector3(60f, (TrackFloor - 3f) / 2f, 22.9f), new Vector3(68f, 3.9f, .3f), dark);
+        foreach (float x in new[] { -62.15f, 94.15f }) Cube("Tunnel end", t, new Vector3(x, (TrackFloor - 3f) / 2f, 24.5f), new Vector3(.3f, 3.9f, 3.6f), dark);
+        foreach (float x in new[] { -45f, -20f, 45f, 75f })
+        {
+            GameObject tunnelLight = new GameObject("Tunnel light");
+            tunnelLight.transform.SetParent(t, false);
+            tunnelLight.transform.localPosition = new Vector3(x, -3.6f, 24.5f);
+            Light tl2 = tunnelLight.AddComponent<Light>();
+            tl2.type = LightType.Point; tl2.color = new Color(1f, .85f, .6f); tl2.intensity = 1.5f; tl2.range = 9f; tl2.shadows = LightShadows.None;
+        }
+        // Close the space above both tunnel mouths, between the tunnel ceiling and the station ceiling.
+        foreach (float x in new[] { 7.85f, 26.15f })
+            Cube("Tunnel portal header", t, new Vector3(x, (-3.2f + -.38f) / 2f, 24.55f), new Vector3(.3f, 2.82f, 3.7f), wallTile);
+        // Invisible sun blocker: thin ground slabs leak light and shadow streaks into the station and tunnel.
+        GameObject sunBlock = Cube("Underground sun blocker", t, new Vector3(16f, -1.0f, 17.5f), new Vector3(160f, .8f, 22f), dark, false);
+        sunBlock.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+
+        GameObject barrier = new GameObject("Platform edge barrier");
+        barrier.transform.SetParent(t, false);
+        barrier.transform.localPosition = new Vector3(17f, HallFloor + 1.5f, 23.0f);
+        barrier.AddComponent<BoxCollider>().size = new Vector3(18.6f, 3f, .12f);
         foreach (float z in new[] { 23.9f, 25.1f })
-            Cube("Rail", t, new Vector3(15f, TrackFloor + .27f, z), new Vector3(114f, .12f, .12f), C("RailSteel", .6f, .62f, .65f), false);
+            Cube("Rail", t, new Vector3(16f, TrackFloor + .27f, z), new Vector3(156f, .12f, .12f), C("RailSteel", .6f, .62f, .65f), false);
         foreach (float x in new[] { 11f, 17f, 23f })
         {
             GameObject lightObj = new GameObject("Hall light");
@@ -769,7 +835,8 @@ public static partial class EcoCityBuilder
         Set(controller, "walkBeep", p => p.objectReferenceValue = beep);
         Set(manager, "signals", p => p.objectReferenceValue = controller);
 
-        float[] starts = { -78f, -56f, -36f, -14f, 18f, 44f };
+        // Every vehicle starts behind its stop line or already past the junction (never inside it).
+        float[] starts = { -74f, -52f, -32f, -14f, 18f, 44f };
         (RoadAxis axis, int sign, float offset)[] lanes =
         {
             (RoadAxis.X, 1, 2f), (RoadAxis.X, -1, -2f), (RoadAxis.Z, 1, -2f), (RoadAxis.Z, -1, 2f)
@@ -787,7 +854,7 @@ public static partial class EcoCityBuilder
                 string kind = bus ? "Bus" : RandInt(0, 4) == 0 ? "Van" : "Car";
                 GameObject v = Spawn(Props[kind], fleet, Vector3.zero);
                 v.name = kind + " L" + li + "_" + k;
-                float s = starts[k] + li * 2f;
+                float s = starts[k] - li * 2f;
                 CityVehicle cv = v.GetComponent<CityVehicle>();
                 Set(cv, "lane", p => p.intValue = li);
                 Set(cv, "startS", p => p.floatValue = s);
@@ -837,6 +904,9 @@ public static partial class EcoCityBuilder
         GameObject zones = new GameObject("Audio zones");
         zones.transform.SetParent(level.transform, false);
         zones.AddComponent<CityAudioZones>();
+        GameObject fader = new GameObject("Foliage fader");
+        fader.transform.SetParent(level.transform, false);
+        fader.AddComponent<FoliageFader>();
         SavePrefab(level, PrefabRoot + "EcoCityLevel.prefab");
     }
 

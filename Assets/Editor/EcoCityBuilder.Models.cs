@@ -207,27 +207,28 @@ public static partial class EcoCityBuilder
             }
         }, true);
 
-        Clips["car"] = Wav("EngineCar", 1f, R, null, buf =>
+        // Engines: low filtered rumble pulsed at the firing rate plus a soft harmonic hum (no harsh buzz).
+        Clips["car"] = Wav("EngineCar", 2f, R, null, buf =>
         {
-            float[] air = Lowpass(Noises(buf.Length), 0.05f);
+            float[] rumble = Lowpass(Noises(buf.Length), 0.025f), mid = Lowpass(Noises(buf.Length), 0.1f);
             for (int i = 0; i < buf.Length; i++)
             {
-                float t = i / (float)R, v = 0f;
-                for (int h = 1; h <= 10; h++) v += Mathf.Sin(Tau(56f * h * t + h * 0.4f)) / Mathf.Pow(h, 1.15f);
-                v *= 0.75f + 0.25f * Mathf.Cos(Tau(28f * t));
-                buf[i] = (float)Math.Tanh(v * 1.4f) * 0.5f + air[i] * 0.7f;
+                float t = i / (float)R, hum = 0f;
+                for (int h = 1; h <= 4; h++) hum += Mathf.Sin(Tau(48f * h * t)) / Mathf.Pow(h, 1.6f);
+                float pulse = 0.65f + 0.35f * Mathf.Max(0f, Mathf.Sin(Tau(24f * t)));
+                buf[i] = (rumble[i] * 3.2f + mid[i] * 0.5f) * pulse + hum * 0.12f;
             }
         }, true);
 
-        Clips["bus"] = Wav("EngineBus", 1f, R, null, buf =>
+        Clips["bus"] = Wav("EngineBus", 2f, R, null, buf =>
         {
-            float[] air = Lowpass(Noises(buf.Length), 0.04f);
+            float[] rumble = Lowpass(Noises(buf.Length), 0.018f), mid = Lowpass(Noises(buf.Length), 0.08f);
             for (int i = 0; i < buf.Length; i++)
             {
-                float t = i / (float)R, v = 0f;
-                for (int h = 1; h <= 16; h++) v += Mathf.Sin(Tau(36f * h * t + h * 0.7f)) / Mathf.Pow(h, 0.9f);
-                v *= 0.6f + 0.4f * Mathf.Cos(Tau(18f * t));
-                buf[i] = (float)Math.Tanh(v * 1.1f) * 0.55f + air[i] * 0.9f;
+                float t = i / (float)R, hum = 0f;
+                for (int h = 1; h <= 5; h++) hum += Mathf.Sin(Tau(32f * h * t)) / Mathf.Pow(h, 1.3f);
+                float pulse = 0.55f + 0.45f * Mathf.Max(0f, Mathf.Sin(Tau(16f * t)));
+                buf[i] = (rumble[i] * 3.6f + mid[i] * 0.8f) * pulse + hum * 0.16f;
             }
         }, true);
 
@@ -344,6 +345,21 @@ public static partial class EcoCityBuilder
                     new Vector3(balls[i].w, balls[i].w * squash, balls[i].w), new Vector3(0, i * 67f, 0), mats[i % mats.Length]);
         }
 
+        // Lets FoliageFader make the leaves see-through when they hide the player.
+        GameObject Fadeable(GameObject tree)
+        {
+            List<Renderer> leaves = new List<Renderer>();
+            foreach (Transform c in tree.transform)
+                if (c.name == "Leaves" || c.name == "Tier") leaves.Add(c.GetComponent<Renderer>());
+            FoliageFadeGroup g = tree.AddComponent<FoliageFadeGroup>();
+            Set(g, "leaves", p =>
+            {
+                p.arraySize = leaves.Count;
+                for (int i = 0; i < leaves.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = leaves[i];
+            });
+            return tree;
+        }
+
         GameObject oakT = new GameObject("Tree_Oak");
         Trunk(oakT.transform, FrustumMesh(.34f, .2f, 2.7f), bark, 2.7f, .5f);
         for (int i = 0; i < 3; i++)
@@ -353,7 +369,7 @@ public static partial class EcoCityBuilder
             new Vector4(0f, 4.3f, 0f, 1.7f), new Vector4(1.1f, 3.8f, .4f, 1.2f), new Vector4(-1f, 3.9f, -.5f, 1.3f),
             new Vector4(.2f, 3.7f, 1.1f, 1.15f), new Vector4(-.4f, 3.6f, -1.1f, 1.1f), new Vector4(.1f, 5.1f, .1f, 1f), new Vector4(.9f, 4.7f, -.7f, .9f)
         }, oak, .85f);
-        Props["TreeRound"] = SavePrefab(oakT, PrefabRoot + "Props/Tree_Oak.prefab");
+        Props["TreeRound"] = SavePrefab(Fadeable(oakT), PrefabRoot + "Props/Tree_Oak.prefab");
 
         GameObject birchT = new GameObject("Tree_Birch");
         Trunk(birchT.transform, FrustumMesh(.17f, .09f, 4.4f, 8), birchBark, 4.4f, .35f);
@@ -366,21 +382,21 @@ public static partial class EcoCityBuilder
             new Vector4(0f, 4.9f, 0f, 1.05f), new Vector4(.6f, 5.5f, .2f, .85f), new Vector4(-.5f, 5.3f, -.3f, .9f),
             new Vector4(.1f, 6.2f, 0f, .7f), new Vector4(.45f, 4.4f, .5f, .75f)
         }, birch, 1.1f);
-        Props["TreeBirch"] = SavePrefab(birchT, PrefabRoot + "Props/Tree_Birch.prefab");
+        Props["TreeBirch"] = SavePrefab(Fadeable(birchT), PrefabRoot + "Props/Tree_Birch.prefab");
 
         GameObject pineT = new GameObject("Tree_Pine");
         Trunk(pineT.transform, FrustumMesh(.26f, .1f, 3.4f, 7), bark, 3.4f, .4f);
         float[] ty = { 1.2f, 2.1f, 3.0f, 3.9f, 4.8f }, tr = { 1.95f, 1.65f, 1.35f, 1.05f, .7f }, th = { 1.9f, 1.8f, 1.7f, 1.6f, 1.4f };
         for (int i = 0; i < ty.Length; i++)
             Part("Tier", pineT.transform, FrustumMesh(tr[i], 0f, th[i], 8), new Vector3(0, ty[i], 0), Vector3.one, new Vector3(0, i * 20f, 0), pine[i % 2]);
-        Props["TreePine"] = SavePrefab(pineT, PrefabRoot + "Props/Tree_Pine.prefab");
+        Props["TreePine"] = SavePrefab(Fadeable(pineT), PrefabRoot + "Props/Tree_Pine.prefab");
 
         GameObject bush = new GameObject("Bush");
         Canopy(bush.transform, new[] { new Vector4(0f, .55f, 0f, .75f), new Vector4(.65f, .42f, .2f, .55f), new Vector4(-.55f, .4f, -.15f, .5f), new Vector4(.1f, .4f, -.6f, .5f) }, oak, .85f);
         GameObject bushBody = new GameObject("Bush collider");
         bushBody.transform.SetParent(bush.transform, false);
         BoxCollider bb = bushBody.AddComponent<BoxCollider>(); bb.center = new Vector3(0, .5f, 0); bb.size = new Vector3(1.4f, 1f, 1.2f);
-        Props["Bush"] = SavePrefab(bush, PrefabRoot + "Props/Bush.prefab");
+        Props["Bush"] = SavePrefab(Fadeable(bush), PrefabRoot + "Props/Bush.prefab");
     }
 
     // ---------------------------------------------------------------- traffic light
@@ -461,7 +477,7 @@ public static partial class EcoCityBuilder
 
     private static void MakeVehicles()
     {
-        Material tyre = C("Tyre", .07f, .07f, .08f, .05f), rim = C("RimSilver", .72f, .74f, .78f, .7f);
+        Material tyre = C("Tyre", .07f, .07f, .08f, .05f), rim = C("RimSilver", .72f, .74f, .78f, .7f), arch = C("WheelArch", .05f, .05f, .06f, .05f);
         Material glass = C("VehicleGlass", .12f, .17f, .21f, .85f), plastic = C("VehiclePlastic", .08f, .08f, .09f, .2f);
         Material white = Unlit("Headlight", new Color(1f, .97f, .8f)), red = Unlit("TailLight", new Color(.85f, .08f, .08f));
         Material plate = C("Plate", .93f, .93f, .9f), paint = C("CarPaint", .89f, .29f, .29f, .55f);
@@ -475,81 +491,89 @@ public static partial class EcoCityBuilder
             }
         }
 
-        // Car
+        // Wheels sit just outside the body sides, under a dark arch cut into the bodywork.
+        List<Transform> Wheels(Transform p, float[] xs, float bodyHalf, float r, float w)
+        {
+            List<Transform> list = new List<Transform>();
+            foreach (float x in xs)
+            {
+                Cyl("Wheel arch", p, new Vector3(x, r, 0), r + .08f, bodyHalf * 2f + .03f, arch, false, new Vector3(90, 0, 0));
+                foreach (float s in new[] { -1f, 1f })
+                    list.Add(Wheel(p, "Wheel", new Vector3(x, r, s * (bodyHalf + w / 2f - .07f)), r, w, tyre, rim));
+            }
+            return list;
+        }
+
+        // Car (body 1.7 wide)
         GameObject car = new GameObject("Car");
         Transform pt = Group("Paint", car.transform);
-        Part("Body", pt, PrismMesh(new[] { new Vector2(-2.2f, .4f), new Vector2(2.2f, .4f), new Vector2(2.2f, .85f), new Vector2(1.5f, .98f), new Vector2(-1.6f, .98f), new Vector2(-2.2f, .9f) }, 1.8f), Vector3.zero, Vector3.one, Vector3.zero, paint);
-        Part("Cabin glass", car.transform, PrismMesh(new[] { new Vector2(-1.15f, .98f), new Vector2(.95f, .98f), new Vector2(.3f, 1.55f), new Vector2(-.75f, 1.55f) }, 1.62f), Vector3.zero, Vector3.one, Vector3.zero, glass);
-        Cube("Roof", pt, new Vector3(-.22f, 1.585f, 0), new Vector3(1.12f, .07f, 1.66f), paint, false);
+        Part("Body", pt, PrismMesh(new[] { new Vector2(-2.2f, .42f), new Vector2(2.2f, .42f), new Vector2(2.2f, .85f), new Vector2(1.5f, .98f), new Vector2(-1.6f, .98f), new Vector2(-2.2f, .9f) }, 1.7f), Vector3.zero, Vector3.one, Vector3.zero, paint);
+        Part("Cabin glass", car.transform, PrismMesh(new[] { new Vector2(-1.15f, .98f), new Vector2(.95f, .98f), new Vector2(.3f, 1.55f), new Vector2(-.75f, 1.55f) }, 1.52f), Vector3.zero, Vector3.one, Vector3.zero, glass);
+        Cube("Roof", pt, new Vector3(-.22f, 1.585f, 0), new Vector3(1.12f, .07f, 1.56f), paint, false);
         foreach (float s in new[] { -1f, 1f })
         {
-            Cube("A pillar", pt, new Vector3(.625f, 1.265f, s * .82f), new Vector3(.87f, .07f, .06f), paint, false, new Vector3(0, 0, 138.8f));
-            Cube("C pillar", pt, new Vector3(-.95f, 1.265f, s * .82f), new Vector3(.7f, .07f, .06f), paint, false, new Vector3(0, 0, 55f));
-            Cube("B pillar", pt, new Vector3(-.2f, 1.27f, s * .82f), new Vector3(.08f, .57f, .06f), paint, false);
-            Cube("Mirror", pt, new Vector3(.8f, 1.05f, s * .98f), new Vector3(.12f, .1f, .14f), paint, false);
-            Cube("Door line", car.transform, new Vector3(-.2f, .7f, s * .905f), new Vector3(.02f, .5f, .01f), plastic, false);
-            Cube("Skirt", car.transform, new Vector3(0, .45f, s * .9f), new Vector3(3.1f, .1f, .03f), plastic, false);
+            Cube("A pillar", pt, new Vector3(.625f, 1.265f, s * .77f), new Vector3(.87f, .07f, .06f), paint, false, new Vector3(0, 0, 138.8f));
+            Cube("C pillar", pt, new Vector3(-.95f, 1.265f, s * .77f), new Vector3(.7f, .07f, .06f), paint, false, new Vector3(0, 0, 55f));
+            Cube("B pillar", pt, new Vector3(-.2f, 1.27f, s * .77f), new Vector3(.08f, .57f, .06f), paint, false);
+            Cube("Mirror", pt, new Vector3(.8f, 1.05f, s * .93f), new Vector3(.12f, .1f, .14f), paint, false);
+            Cube("Door line", car.transform, new Vector3(-.2f, .7f, s * .855f), new Vector3(.02f, .42f, .01f), plastic, false);
+            Cube("Door handle", car.transform, new Vector3(.3f, .82f, s * .86f), new Vector3(.18f, .04f, .02f), plastic, false);
+            Cube("Skirt", car.transform, new Vector3(0, .47f, s * .85f), new Vector3(1.5f, .1f, .03f), plastic, false);
         }
-        Cube("Front bumper", car.transform, new Vector3(2.2f, .5f, 0), new Vector3(.14f, .22f, 1.82f), plastic, false);
-        Cube("Rear bumper", car.transform, new Vector3(-2.2f, .5f, 0), new Vector3(.14f, .22f, 1.82f), plastic, false);
+        Cube("Front bumper", car.transform, new Vector3(2.2f, .52f, 0), new Vector3(.14f, .22f, 1.72f), plastic, false);
+        Cube("Rear bumper", car.transform, new Vector3(-2.2f, .52f, 0), new Vector3(.14f, .22f, 1.72f), plastic, false);
         Cube("Grille", car.transform, new Vector3(2.21f, .72f, 0), new Vector3(.04f, .16f, .7f), plastic, false);
-        Cube("Front plate", car.transform, new Vector3(2.24f, .5f, 0), new Vector3(.03f, .12f, .44f), plate, false);
-        Cube("Rear plate", car.transform, new Vector3(-2.24f, .55f, 0), new Vector3(.03f, .12f, .44f), plate, false);
-        Lights(car.transform, 2.2f, -2.2f, .78f, .62f);
-        List<Transform> cw = new List<Transform>();
-        foreach (float x in new[] { -1.35f, 1.35f }) foreach (float z in new[] { -.78f, .78f }) cw.Add(Wheel(car.transform, "Wheel", new Vector3(x, .38f, z), .38f, .24f, tyre, rim));
-        FinishVehicle(car, 4.4f, 1.8f, 1.6f, false, cw, .38f);
+        Cube("Front plate", car.transform, new Vector3(2.24f, .52f, 0), new Vector3(.03f, .12f, .44f), plate, false);
+        Cube("Rear plate", car.transform, new Vector3(-2.24f, .57f, 0), new Vector3(.03f, .12f, .44f), plate, false);
+        Lights(car.transform, 2.2f, -2.2f, .78f, .58f);
+        FinishVehicle(car, 4.4f, 1.9f, 1.6f, false, Wheels(car.transform, new[] { -1.35f, 1.35f }, .85f, .36f, .22f), .36f);
         Props["Car"] = SavePrefab(car, PrefabRoot + "Props/Car.prefab");
 
-        // Van
+        // Van (body 1.8 wide)
         GameObject van = new GameObject("Van");
         Transform vp = Group("Paint", van.transform);
-        Cube("Cargo box", vp, new Vector3(-1.1f, 1.45f, 0), new Vector3(2.9f, 1.75f, 1.9f), paint, false);
-        Part("Cab", vp, PrismMesh(new[] { new Vector2(.3f, .45f), new Vector2(2.5f, .45f), new Vector2(2.5f, 1.0f), new Vector2(2.05f, 1.15f), new Vector2(1.35f, 1.95f), new Vector2(.3f, 1.95f) }, 1.9f), Vector3.zero, Vector3.one, Vector3.zero, paint);
-        Cube("Lower body", vp, new Vector3(-1.1f, .62f, 0), new Vector3(2.9f, .35f, 1.9f), paint, false);
-        Cube("Windscreen", van.transform, new Vector3(1.72f, 1.56f, 0), new Vector3(1.07f, .04f, 1.7f), glass, false, new Vector3(0, 0, 131.2f));
+        Cube("Cargo box", vp, new Vector3(-1.1f, 1.45f, 0), new Vector3(2.9f, 1.75f, 1.8f), paint, false);
+        Part("Cab", vp, PrismMesh(new[] { new Vector2(.3f, .5f), new Vector2(2.5f, .5f), new Vector2(2.5f, 1.0f), new Vector2(2.05f, 1.15f), new Vector2(1.35f, 1.95f), new Vector2(.3f, 1.95f) }, 1.8f), Vector3.zero, Vector3.one, Vector3.zero, paint);
+        Cube("Lower body", vp, new Vector3(-1.1f, .64f, 0), new Vector3(2.9f, .3f, 1.8f), paint, false);
+        Cube("Windscreen", van.transform, new Vector3(1.72f, 1.56f, 0), new Vector3(1.07f, .04f, 1.62f), glass, false, new Vector3(0, 0, 131.2f));
         foreach (float s in new[] { -1f, 1f })
         {
-            Cube("Side window", van.transform, new Vector3(1.55f, 1.55f, s * .96f), new Vector3(.95f, .6f, .04f), glass, false);
-            Cube("Mirror", van.transform, new Vector3(1.9f, 1.25f, s * 1.1f), new Vector3(.1f, .22f, .1f), plastic, false);
-            Cube("Skirt", van.transform, new Vector3(0, .45f, s * .94f), new Vector3(4.2f, .1f, .03f), plastic, false);
-            Cube("Cargo door line", van.transform, new Vector3(-2.2f, 1.3f, s * .96f), new Vector3(.02f, 1.4f, .01f), plastic, false);
+            Cube("Side window", van.transform, new Vector3(1.55f, 1.55f, s * .91f), new Vector3(.95f, .6f, .04f), glass, false);
+            Cube("Mirror", van.transform, new Vector3(1.9f, 1.25f, s * 1.02f), new Vector3(.1f, .22f, .1f), plastic, false);
+            Cube("Cargo door line", van.transform, new Vector3(-.4f, 1.3f, s * .905f), new Vector3(.02f, 1.4f, .01f), plastic, false);
+            Cube("Door handle", van.transform, new Vector3(.9f, 1.05f, s * .91f), new Vector3(.18f, .04f, .02f), plastic, false);
         }
-        Cube("Front bumper", van.transform, new Vector3(2.5f, .55f, 0), new Vector3(.16f, .24f, 1.92f), plastic, false);
-        Cube("Rear bumper", van.transform, new Vector3(-2.55f, .55f, 0), new Vector3(.16f, .24f, 1.92f), plastic, false);
-        Cube("Grille", van.transform, new Vector3(2.51f, .78f, 0), new Vector3(.04f, .18f, .8f), plastic, false);
-        Cube("Front plate", van.transform, new Vector3(2.57f, .55f, 0), new Vector3(.03f, .12f, .44f), plate, false);
-        Cube("Rear plate", van.transform, new Vector3(-2.6f, .6f, 0), new Vector3(.03f, .12f, .44f), plate, false);
-        Lights(van.transform, 2.5f, -2.5f, .85f, .7f, .18f);
-        List<Transform> vw = new List<Transform>();
-        foreach (float x in new[] { -1.65f, 1.65f }) foreach (float z in new[] { -.82f, .82f }) vw.Add(Wheel(van.transform, "Wheel", new Vector3(x, .4f, z), .4f, .26f, tyre, rim));
-        FinishVehicle(van, 5.1f, 1.9f, 2.3f, false, vw, .4f);
+        Cube("Front bumper", van.transform, new Vector3(2.5f, .57f, 0), new Vector3(.16f, .24f, 1.82f), plastic, false);
+        Cube("Rear bumper", van.transform, new Vector3(-2.55f, .57f, 0), new Vector3(.16f, .24f, 1.82f), plastic, false);
+        Cube("Grille", van.transform, new Vector3(2.51f, .8f, 0), new Vector3(.04f, .18f, .8f), plastic, false);
+        Cube("Front plate", van.transform, new Vector3(2.57f, .57f, 0), new Vector3(.03f, .12f, .44f), plate, false);
+        Cube("Rear plate", van.transform, new Vector3(-2.6f, .62f, 0), new Vector3(.03f, .12f, .44f), plate, false);
+        Lights(van.transform, 2.5f, -2.5f, .87f, .66f, .18f);
+        FinishVehicle(van, 5.1f, 2f, 2.3f, false, Wheels(van.transform, new[] { -1.65f, 1.65f }, .9f, .4f, .24f), .4f);
         Props["Van"] = SavePrefab(van, PrefabRoot + "Props/Van.prefab");
 
-        // Bus: kerb side (doors) on +Z
+        // Bus (body 2.4 wide, kerb side and doors on +Z)
         GameObject bus = new GameObject("Bus");
         Transform bp = Group("Paint", bus.transform);
         Material accent = C("BusAccent", .15f, .5f, .3f);
-        Cube("Lower body", bp, new Vector3(0, 1.1f, 0), new Vector3(9f, .95f, 2.5f), paint, false);
-        Cube("Roof", bp, new Vector3(0, 2.72f, 0), new Vector3(9f, .2f, 2.5f), paint, false);
-        Cube("Windows", bus.transform, new Vector3(0, 2.15f, 0), new Vector3(8.9f, .95f, 2.46f), glass, false);
-        for (int i = -3; i <= 3; i++) Cube("Pillar", bp, new Vector3(i * 1.25f, 2.15f, 0), new Vector3(.12f, .95f, 2.52f), paint, false);
-        Cube("Accent stripe", bus.transform, new Vector3(0, .88f, 0), new Vector3(9.02f, .12f, 2.52f), accent, false);
+        Cube("Lower body", bp, new Vector3(0, 1.1f, 0), new Vector3(9f, .95f, 2.4f), paint, false);
+        Cube("Roof", bp, new Vector3(0, 2.72f, 0), new Vector3(9f, .2f, 2.4f), paint, false);
+        Cube("Windows", bus.transform, new Vector3(0, 2.15f, 0), new Vector3(8.9f, .95f, 2.36f), glass, false);
+        for (int i = -3; i <= 3; i++) Cube("Pillar", bp, new Vector3(i * 1.25f, 2.15f, 0), new Vector3(.12f, .95f, 2.42f), paint, false);
+        Cube("Accent stripe", bus.transform, new Vector3(0, .88f, 0), new Vector3(9.02f, .12f, 2.42f), accent, false);
         Cube("Roof AC", bus.transform, new Vector3(-1f, 3f, 0), new Vector3(2.6f, .3f, 1.6f), C("BusRoofUnit", .7f, .72f, .75f), false);
-        Cube("Windscreen", bus.transform, new Vector3(4.51f, 2.05f, 0), new Vector3(.05f, 1.35f, 2.3f), glass, false);
+        Cube("Windscreen", bus.transform, new Vector3(4.51f, 2.05f, 0), new Vector3(.05f, 1.35f, 2.2f), glass, false);
         Cube("Destination sign", bus.transform, new Vector3(4.53f, 2.85f, 0), new Vector3(.05f, .32f, 1.7f), C("BusSign", .05f, .05f, .05f), false);
         Label(bus.transform, "42 ECO CENTRE", new Vector3(4.57f, 2.85f, 0), -90f, 1.5f, new Color(1f, .7f, .1f));
-        Cube("Front bumper", bus.transform, new Vector3(4.5f, .55f, 0), new Vector3(.18f, .3f, 2.52f), plastic, false);
-        Cube("Rear bumper", bus.transform, new Vector3(-4.5f, .55f, 0), new Vector3(.18f, .3f, 2.52f), plastic, false);
-        Cube("Front plate", bus.transform, new Vector3(4.6f, .6f, 0), new Vector3(.03f, .14f, .5f), plate, false);
-        Cube("Rear plate", bus.transform, new Vector3(-4.6f, .6f, 0), new Vector3(.03f, .14f, .5f), plate, false);
-        Lights(bus.transform, 4.5f, -4.5f, .85f, .95f, .2f);
+        Cube("Front bumper", bus.transform, new Vector3(4.5f, .62f, 0), new Vector3(.18f, .3f, 2.42f), plastic, false);
+        Cube("Rear bumper", bus.transform, new Vector3(-4.5f, .62f, 0), new Vector3(.18f, .3f, 2.42f), plastic, false);
+        Cube("Front plate", bus.transform, new Vector3(4.6f, .66f, 0), new Vector3(.03f, .14f, .5f), plate, false);
+        Cube("Rear plate", bus.transform, new Vector3(-4.6f, .66f, 0), new Vector3(.03f, .14f, .5f), plate, false);
+        Lights(bus.transform, 4.5f, -4.5f, .9f, .92f, .2f);
         foreach (float x in new[] { 3.1f, 1.7f })
-            Cube("Door", bus.transform, new Vector3(x, 1.55f, 1.26f), new Vector3(.62f, 1.9f, .05f), C("BusDoor", .12f, .2f, .26f, .8f), false);
-        foreach (float s in new[] { -1f, 1f }) Cube("Mirror", bus.transform, new Vector3(4.3f, 1.8f, s * 1.45f), new Vector3(.1f, .45f, .08f), plastic, false);
-        List<Transform> bw = new List<Transform>();
-        foreach (float x in new[] { -3f, 3f }) foreach (float z in new[] { -1.05f, 1.05f }) bw.Add(Wheel(bus.transform, "Wheel", new Vector3(x, .5f, z), .5f, .3f, tyre, rim));
-        FinishVehicle(bus, 9f, 2.5f, 3.15f, true, bw, .5f);
+            Cube("Door", bus.transform, new Vector3(x, 1.55f, 1.21f), new Vector3(.62f, 1.9f, .05f), C("BusDoor", .12f, .2f, .26f, .8f), false);
+        foreach (float s in new[] { -1f, 1f }) Cube("Mirror", bus.transform, new Vector3(4.3f, 1.8f, s * 1.38f), new Vector3(.1f, .45f, .08f), plastic, false);
+        FinishVehicle(bus, 9f, 2.6f, 3.15f, true, Wheels(bus.transform, new[] { -3f, 3f }, 1.2f, .5f, .3f), .5f);
         Props["Bus"] = SavePrefab(bus, PrefabRoot + "Props/Bus.prefab");
     }
 
@@ -717,7 +741,7 @@ public static partial class EcoCityBuilder
             Wheel(parent, "Train wheel", new Vector3(x + ox, .45f, z), .42f, .14f, steel, steel);
     }
 
-    private static void Carriage(Transform train, float cx, List<(Transform l, Transform r, Transform bay)> doors)
+    private static void Carriage(Transform train, float cx, List<(Transform l, Transform r, Transform bay)> doors, List<Transform> spots)
     {
         Material silver = C("TrainSilver", .86f, .88f, .91f, .45f), stripe = C("TrainStripe", .1f, .5f, .3f), roofM = C("TrainRoof", .3f, .32f, .35f);
         Material under = C("TrainUnder", .1f, .1f, .12f), steel = C("WheelSteel", .55f, .57f, .6f, .6f), seat = C("TrainSeat", .14f, .33f, .68f);
@@ -774,6 +798,14 @@ public static partial class EcoCityBuilder
             Cube("Seat back", c, new Vector3(0, 1.25f, sz * 1.28f), new Vector3(3.6f, .55f, .07f), seat, false);
         }
 
+        foreach (float x in new[] { -1.6f, -.5f, .5f, 1.6f })
+            foreach (float z in new[] { -.45f, .45f })
+            {
+                Transform spot = Group("Rider spot", c);
+                spot.localPosition = new Vector3(x, .65f, z);
+                spot.localRotation = Quaternion.LookRotation(new Vector3(0, 0, -Mathf.Sign(z)));
+                spots.Add(spot);
+            }
         foreach (float x in new[] { -1f, 1f }) Cyl("Pole", c, new Vector3(x, 1.7f, 0), .03f, 2.1f, steel, false);
         foreach (float bx in bayX) foreach (float z in new[] { -.55f, .55f }) Cyl("Door pole", c, new Vector3(bx, 1.7f, z), .03f, 2.1f, steel, false);
         foreach (float x in new[] { -2.9f, 2.9f }) Bogie(c, x, under, steel);
@@ -818,8 +850,9 @@ public static partial class EcoCityBuilder
         train.transform.localPosition = new Vector3(75f, TrackFloor + .3f, 24.5f);
         List<(Transform l, Transform r, Transform bay)> doors = new List<(Transform, Transform, Transform)>();
         Engine(train.transform, -7.45f);
-        Carriage(train.transform, 0.1f, doors);
-        Carriage(train.transform, 8.6f, doors);
+        List<Transform> spots = new List<Transform>();
+        Carriage(train.transform, 0.1f, doors, spots);
+        Carriage(train.transform, 8.6f, doors, spots);
 
         AudioSource motor = Src(train, "Motor", Clips["motor"], true, true, 55f, 0f);
         AudioSource rails = Src(train, "Rails", Clips["rails"], true, true, 55f, 0f);
@@ -832,6 +865,12 @@ public static partial class EcoCityBuilder
         Set(st, "brake", p => p.objectReferenceValue = brake);
         Set(st, "doorChime", p => p.objectReferenceValue = chime);
         Set(st, "announcement", p => p.objectReferenceValue = announcement);
+        Set(st, "riderSpots", p =>
+        {
+            p.arraySize = spots.Count;
+            for (int i = 0; i < spots.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = spots[i];
+        });
+        Set(st, "platformBarrier", p => p.objectReferenceValue = t.Find("Platform edge barrier").GetComponent<Collider>());
         Set(st, "doors", p =>
         {
             p.arraySize = doors.Count;
@@ -851,7 +890,10 @@ public static partial class EcoCityBuilder
             return m;
         }
 
-        Transform street = Marker("Street point", new Vector3(11f, Pave, 6.8f));
+        Transform plaza = Marker("Plaza point", new Vector3(24f, Pave, 8f));
+        Transform exit = Marker("Stairs exit", new Vector3(11f, Pave, 8f));
+        List<Transform> doorsOut = new List<Transform>();
+        foreach (Vector3 d in plazaShopDoors) doorsOut.Add(Marker("Shop door", d));
         Transform top = Marker("Stairs top", new Vector3(11f, .06f, 9.1f));
         Transform bottom = Marker("Stairs bottom", new Vector3(11f, -5.95f, 19.1f));
         Transform platform = Marker("Platform point", new Vector3(11f, HallFloor, 20.3f));
@@ -859,7 +901,13 @@ public static partial class EcoCityBuilder
         crowd.transform.SetParent(t, false);
         StationPassengers sp = crowd.AddComponent<StationPassengers>();
         Set(sp, "train", p => p.objectReferenceValue = st);
-        Set(sp, "streetPoint", p => p.objectReferenceValue = street);
+        Set(sp, "plazaPoint", p => p.objectReferenceValue = plaza);
+        Set(sp, "stairsExit", p => p.objectReferenceValue = exit);
+        Set(sp, "shopDoors", p =>
+        {
+            p.arraySize = doorsOut.Count;
+            for (int i = 0; i < doorsOut.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = doorsOut[i];
+        });
         Set(sp, "stairsTop", p => p.objectReferenceValue = top);
         Set(sp, "stairsBottom", p => p.objectReferenceValue = bottom);
         Set(sp, "platformPoint", p => p.objectReferenceValue = platform);

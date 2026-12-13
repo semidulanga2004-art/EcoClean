@@ -30,6 +30,16 @@ namespace EcoClean.Environment
         public bool Served { get; set; }
         public bool Visible { get; private set; } = true;
 
+        private float pitchJitter = 1f;
+
+        private void Awake()
+        {
+            // Desynchronise the shared engine loops so a street full of cars does not drone in unison.
+            pitchJitter = Random.Range(0.9f, 1.1f);
+            foreach (AudioSource a in new[] { engine, tyres })
+                if (a != null && a.clip != null) a.time = Random.Range(0f, a.clip.length);
+        }
+
         public void Show(bool visible)
         {
             Visible = visible;
@@ -45,14 +55,14 @@ namespace EcoClean.Environment
             float surface = CityAudioZones.Surface;
             if (engine != null)
             {
-                engine.pitch = Mathf.Lerp(enginePitch.x, enginePitch.y, t);
-                engine.volume = Mathf.Lerp(0.18f, 0.4f, t) * surface;
+                engine.pitch = Mathf.Lerp(enginePitch.x, enginePitch.y, t) * pitchJitter;
+                engine.volume = Mathf.Lerp(0.06f, 0.22f, t) * surface;
             }
 
             if (tyres != null)
             {
                 tyres.pitch = Mathf.Lerp(0.8f, 1.3f, t);
-                tyres.volume = t * 0.3f * surface;
+                tyres.volume = t * t * 0.35f * surface;
             }
         }
     }

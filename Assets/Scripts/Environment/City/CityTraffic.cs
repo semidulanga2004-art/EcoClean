@@ -41,7 +41,8 @@ namespace EcoClean.Environment
         [SerializeField, Min(0.5f)] private float comfortBraking = 4f;
         [SerializeField, Min(0.2f)] private float minGap = 1.4f;
         [SerializeField, Min(0f)] private float busDwellSeconds = 5f;
-        [SerializeField, Min(10f)] private float laneHalfLength = 85f;
+        [Tooltip("Vehicles leave and re-enter inside the road tunnels at this distance from the junction.")]
+        [SerializeField, Min(10f)] private float laneHalfLength = 78f;
 
         private CityVehicle[] vehicles;
         private CrosswalkZone[] crosswalks;
