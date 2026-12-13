@@ -12,6 +12,7 @@ namespace EcoClean.Environment
         [SerializeField] private float kerbOffset = 5.5f;
         [SerializeField] private float startOffset = -5.5f;
         [SerializeField, Min(0.5f)] private float walkSpeed = 2f;
+        [SerializeField, Min(0f)] private float laneSpacing = 0.7f;
         [SerializeField] private Transform leftLeg;
         [SerializeField] private Transform rightLeg;
 
@@ -53,9 +54,11 @@ namespace EcoClean.Environment
         private void SetPose()
         {
             Transform parent = transform.parent;
+            // The two people on one crossing start at opposite kerbs; separate lanes keep them from walking through each other.
+            float laneShift = startOffset > 0f ? laneSpacing : -laneSpacing;
             Vector3 local = crossesRoad == RoadAxis.X
-                ? new Vector3(crossingDistance, 0f, across)
-                : new Vector3(across, 0f, crossingDistance);
+                ? new Vector3(crossingDistance + laneShift, 0f, across)
+                : new Vector3(across, 0f, crossingDistance + laneShift);
             local.y = transform.localPosition.y;
             transform.localPosition = local;
 
