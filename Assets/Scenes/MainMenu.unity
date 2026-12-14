@@ -1640,6 +1640,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
   instructionsPanel: {fileID: 1469473515}
   gameplaySceneName: Gameplay_Level1_Repaired
+  menuMusic: {fileID: 8300000, guid: 51b3098570e745e3bfdd622467c874f4, type: 3}
+  buttonSound: {fileID: 8300000, guid: 170d0431237f4a6dbb498f65fa942190, type: 3}
 --- !u!4 &1249170215
 Transform:
   m_ObjectHideFlags: 0
