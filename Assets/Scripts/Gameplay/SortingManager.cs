@@ -32,6 +32,11 @@ public sealed class SortingManager : MonoBehaviour
     private bool area1Complete;
     private bool area2Complete;
     private bool completionUiOpen;
+    private bool showingIntro, cityIntroduced;
+    private CityLife cityLife;
+    private Vector3 parkStart;
+    private float streetTime;
+    private bool briefing;
 
     private CanvasGroup popupGroup;
     private RectTransform popupCard;
@@ -68,6 +73,8 @@ public sealed class SortingManager : MonoBehaviour
     {
         player = FindFirstObjectByType<PlayerMovement>();
         entranceGate = FindFirstObjectByType<Area2EntranceGate>();
+        if (player) parkStart = player.transform.position;
+        if (entranceGate) cityLife = new CityLife(entranceGate.transform);
         totalArea1 = CountWaste(ParkArea.Area1);
         totalArea2 = CountWaste(ParkArea.Area2);
         UpdateScore();
@@ -86,6 +93,7 @@ public sealed class SortingManager : MonoBehaviour
         if (!pickup || !deposit || !gain || !loss)
             Debug.LogWarning("Missing sorting sounds in Assets/Audio/Resources.", this);
         BuildPrompt();
+        if (player && GetActiveArea() == ParkArea.Area1) BeginIntro(false);
     }
 
     private AudioSource StartAmbience(string resource, float volume)
@@ -174,9 +182,20 @@ public sealed class SortingManager : MonoBehaviour
 
     private void Update()
     {
-        UpdateAmbience(GetActiveArea());
+        if (!briefing)
+        {
+            UpdateAmbience(GetActiveArea());
+            if (cityLife != null)
+                cityLife.Animate(streetTime += Time.deltaTime);
+        }
         UpdateProgress();
-        if (completionUiOpen || !player || Time.timeScale == 0) return;
+        if (completionUiOpen || showingIntro || !player || Time.timeScale == 0) return;
+        if (!cityIntroduced && entranceGate && GetActiveArea() == ParkArea.Area2)
+        {
+            cityIntroduced = true;
+            BeginIntro(true);
+            return;
+        }
         bool interact = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
         const string key = "<color=#99FF87>[E]</color> ";
         if (!selectedWaste)
@@ -196,6 +215,105 @@ public sealed class SortingManager : MonoBehaviour
         }
     }
 
+    private void BeginIntro(bool city)
+    {
+        var cam = Camera.main;
+        if (!cam || !cam.TryGetComponent(out ThirdPersonCameraFollow follow) || !follow.enabled) return;
+        Vector3 origin = city ? entranceGate.transform.position : player.transform.position;
+        StartCoroutine(Flyover(cam, follow, origin, city));
+    }
+
+    private IEnumerator Flyover(Camera cam, ThirdPersonCameraFollow follow, Vector3 origin, bool city)
+    {
+        showingIntro = true;
+        player.SetMovementLocked(true);
+        Vector3 position = cam.transform.position;
+        Quaternion rotation = cam.transform.rotation;
+        float fov = cam.fieldOfView;
+        follow.enabled = false;
+        var hud = scoreText ? scoreText.canvas.rootCanvas : null;
+        bool restoreHud = hud && hud.enabled;
+        if (hud) hud.enabled = false;
+        var panel = prompt.transform.parent.gameObject;
+        panel.SetActive(false);
+        var overlay = new GameObject("Area introduction", typeof(RectTransform), typeof(Image));
+        overlay.transform.SetParent(panel.transform.parent, false);
+        Stretch((RectTransform)overlay.transform);
+        var shade = overlay.GetComponent<Image>();
+        var title = CreatePopupText(overlay.transform, "Location", Vector2.zero, Vector2.zero,
+            62, FontStyles.Bold, Color.white, TextAlignmentOptions.BottomLeft);
+        Stretch(title.rectTransform);
+        title.margin = new Vector4(78, 0, 60, 102);
+        title.text = city ? "<size=45%><color=#AEFFAF>AREA  02</color></size>\nCity Promenade"
+                          : "<size=45%><color=#AEFFAF>AREA  01</color></size>\nEco Park";
+        var skip = CreatePopupText(overlay.transform, "Skip", Vector2.zero, Vector2.zero,
+            25, FontStyles.Bold, Color.white, TextAlignmentOptions.BottomRight);
+        Stretch(skip.rectTransform);
+        skip.margin = new Vector4(0, 0, 60, 40);
+        skip.text = "[SPACE]  Skip";
+        float duration = city ? MayorStory.Duration : EcoCleanFlyover.Duration;
+        MayorStory story = null;
+        AudioSource voice = null;
+        var hidden = EcoCleanFlyover.HideForeground(gameObject.scene, player);
+        try
+        {
+            if (city)
+            {
+                if (cityLife == null) cityLife = new CityLife(entranceGate.transform);
+                story = new MayorStory(cam, origin, parkStart, cityLife);
+                title.gameObject.SetActive(false);
+                var track = Resources.Load<AudioClip>("MayorBriefing");
+                if (track)
+                {
+                    briefing = true;
+                    if (parkLoop) parkLoop.volume = 0;
+                    if (cityLoop) cityLoop.volume = 0;
+                    voice = gameObject.AddComponent<AudioSource>();
+                    voice.clip = track;
+                    voice.Play();
+                }
+            }
+            for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
+            {
+                if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) break;
+                if (story != null) story.Frame(streetTime = t);
+                else EcoCleanFlyover.Frame(cam, false, origin, t);
+                float fade = Mathf.Clamp01(Mathf.Min(t / .55f, (duration-t)/.45f));
+                shade.color = new Color(.01f,.05f,.035f,1f-.86f*fade);
+                title.alpha = Mathf.Clamp01(Mathf.Min((t-.35f)*2, 4.6f-t));
+                skip.alpha = fade;
+                yield return null;
+            }
+        }
+        finally
+        {
+            story?.Close();
+            if (voice)
+            {
+                voice.Stop();
+                Destroy(voice);
+            }
+            briefing = false;
+            if (city)
+            {
+                cityMix = 1f;
+                UpdateAmbience(GetActiveArea());
+            }
+            if (cam)
+            {
+                cam.transform.SetPositionAndRotation(position, rotation);
+                cam.fieldOfView = fov;
+            }
+            foreach (var item in hidden) if (item) item.forceRenderingOff = false;
+            if (follow) follow.enabled = true;
+            if (restoreHud && hud) hud.enabled = true;
+            if (panel) panel.SetActive(true);
+            if (overlay) Destroy(overlay);
+            if (player) player.SetMovementLocked(false);
+            showingIntro = false;
+        }
+    }
+
     private void Feedback(string message)
     {
         prompt.text = message;
@@ -211,12 +329,13 @@ public sealed class SortingManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        cityLife?.Dispose();
         if (Instance == this) Instance = null;
     }
 
     public void SelectWaste(WasteItem waste)
     {
-        if (!waste || !waste.isActiveAndEnabled || selectedWaste || completionUiOpen || !prompt) return;
+        if (!waste || !waste.isActiveAndEnabled || selectedWaste || completionUiOpen || showingIntro || !prompt) return;
         selectedWaste = waste;
         waste.gameObject.SetActive(false);
         if (pickup) effects.PlayOneShot(pickup, 0.8f);
@@ -226,7 +345,7 @@ public sealed class SortingManager : MonoBehaviour
 
     public void TrySort(SortingBin bin)
     {
-        if (completionUiOpen) return;
+        if (completionUiOpen || showingIntro) return;
         if (bin == null || selectedWaste == null)
         {
             Feedback("Pick up waste first with [E]");
