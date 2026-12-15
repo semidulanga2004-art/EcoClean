@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &8587564674129941489
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3750932923574966145, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5630472212022085081, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      propertyPath: m_Name
+      value: Pedestrian_Tourist
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5630472212022085081, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8163175968113509313}
+  m_SourcePrefab: {fileID: 100100000, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+--- !u!1 &4111324902412097064 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5630472212022085081, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+  m_PrefabInstance: {fileID: 8587564674129941489}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8163175968113509313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4111324902412097064}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b98505c43d795cc42bfa4ecf9211b80b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EcoClean.Environment.CityPedestrian
+  crossesRoad: 0
+  crossingDistance: 7.2
+  kerbOffset: 5.5
+  startOffset: -5.5
+  walkSpeed: 1.6
+  laneSpacing: 0.7
+  animator: {fileID: 4834146029116840544}
+--- !u!95 &4834146029116840544 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 3763741143669049745, guid: ee0211249cfce7a439187faa245c1be9, type: 3}
+  m_PrefabInstance: {fileID: 8587564674129941489}
+  m_PrefabAsset: {fileID: 0}

@@ -24,6 +24,12 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
     [SerializeField, Min(0f)] private float followSmoothing = 0.15f;
     [SerializeField, Min(0f)] private float rotationSmoothing = 0.12f;
 
+    [Header("Walls")]
+    [Tooltip("Radius used to keep the camera out of walls and ceilings.")]
+    [SerializeField, Min(0.05f)] private float collisionRadius = 0.25f;
+
+    private readonly RaycastHit[] obstacleHits = new RaycastHit[16];
+    private bool cameraObstructed;
     private Vector3 positionSmoothVelocity;
     private float yaw;
     private int trackedTouchId = -1;
@@ -64,13 +70,18 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
         }
 
         Vector3 desiredPosition = GetDesiredPosition();
-        transform.position = Vector3.SmoothDamp(
+        Vector3 smoothed = Vector3.SmoothDamp(
             transform.position,
             desiredPosition,
             ref positionSmoothVelocity,
             followSmoothing,
             Mathf.Infinity,
             Time.deltaTime);
+        // Never let smoothing lag the camera behind a wall: snap in when the wall is closer.
+        transform.position = cameraObstructed &&
+                             (smoothed - target.position).sqrMagnitude > (desiredPosition - target.position).sqrMagnitude
+            ? desiredPosition
+            : smoothed;
 
         Vector3 lookDirection = target.position - transform.position;
         if (lookDirection.sqrMagnitude < 0.0001f)
@@ -250,7 +261,33 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
                 : Mathf.Min(desiredPosition.y, surfaceY - waterSurfaceClearance);
         }
 
-        return desiredPosition;
+        return PullInFrontOfWalls(desiredPosition);
+    }
+
+    // Keeps walls, ceilings and buildings from coming between the player and the camera.
+    // Moving bodies (vehicles, people) and triggers are ignored so the camera does not jitter.
+    private Vector3 PullInFrontOfWalls(Vector3 desiredPosition)
+    {
+        Vector3 offset = desiredPosition - target.position;
+        float distance = offset.magnitude;
+        cameraObstructed = false;
+        if (distance < 0.01f) return desiredPosition;
+
+        Vector3 direction = offset / distance;
+        int count = Physics.SphereCastNonAlloc(target.position, collisionRadius, direction, obstacleHits, distance,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float nearest = distance;
+        Transform playerRoot = target.root;
+        for (int i = 0; i < count; i++)
+        {
+            Collider hit = obstacleHits[i].collider;
+            if (hit.attachedRigidbody != null || hit.transform.root == playerRoot) continue;
+            if (obstacleHits[i].distance <= 0f) continue;
+            nearest = Mathf.Min(nearest, obstacleHits[i].distance);
+        }
+
+        cameraObstructed = nearest < distance;
+        return cameraObstructed ? target.position + direction * Mathf.Max(0.3f, nearest - 0.05f) : desiredPosition;
     }
 
     private float GetGroundHeight()
