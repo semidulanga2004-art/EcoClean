@@ -9,6 +9,9 @@ public static class GameRunProgress
     public static int ParkTotal { get; private set; }
     public static int BeachCleaned { get; private set; }
     public static int BeachTotal { get; private set; }
+    public static int CityScore { get; private set; }
+    public static int CityCleaned { get; private set; }
+    public static int CityTotal { get; private set; }
     public static bool ParkComplete { get; private set; }
 
     public static int Coins => EcoProgressSave.EcoCoins;
@@ -17,6 +20,7 @@ public static class GameRunProgress
     {
         EcoProgressSave.ResetRunResults();
         ParkScore = BeachScore = ParkCleaned = ParkTotal = BeachCleaned = BeachTotal = 0;
+        CityScore = CityCleaned = CityTotal = 0;
         ParkComplete = false;
         VictoryResultsHandoff.Clear();
     }
@@ -29,6 +33,9 @@ public static class GameRunProgress
         BeachScore = EcoProgressSave.BeachScore;
         BeachCleaned = EcoProgressSave.BeachCleaned;
         BeachTotal = EcoProgressSave.BeachTotal;
+        CityScore = EcoProgressSave.CityScore;
+        CityCleaned = EcoProgressSave.CityCleaned;
+        CityTotal = EcoProgressSave.CityTotal;
         ParkComplete = EcoProgressSave.ParkComplete;
         if (EcoProgressSave.BeachComplete && ParkTotal + BeachTotal > 0)
         {
@@ -60,5 +67,17 @@ public static class GameRunProgress
         int allTotal = ParkTotal + BeachTotal;
         VictoryResultsHandoff.SetFinal(ParkScore, BeachScore, ParkScore + BeachScore,
             allCleaned, allTotal, allTotal > 0 ? allCleaned * 100f / allTotal : 0f);
+    }
+
+    public static void CompleteCity(int score, int cleaned, int total)
+    {
+        CityScore = score;
+        CityCleaned = cleaned;
+        CityTotal = total;
+        EcoProgressSave.CompleteCity(score, cleaned, total);
+        int allCleaned = ParkCleaned + BeachCleaned + CityCleaned;
+        int allTotal = ParkTotal + BeachTotal + CityTotal;
+        VictoryResultsHandoff.Set(score, allCleaned, allTotal,
+            allTotal > 0 ? allCleaned * 100f / allTotal : 0f);
     }
 }

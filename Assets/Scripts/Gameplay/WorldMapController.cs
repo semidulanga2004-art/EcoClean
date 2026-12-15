@@ -11,6 +11,7 @@ public sealed class WorldMapController : MonoBehaviour
     private TMP_Text coinsText;
     private TMP_Text parkButtonLabel;
     private Button beachButton;
+    private Button cityButton;
     private Button recruitButton;
     private GameObject parkNode;
     private GameObject beachNode;
@@ -111,6 +112,9 @@ public sealed class WorldMapController : MonoBehaviour
         beachButton = AddButton(canvasObject.transform, "Beach Mission", "BEACH", new Vector2(250f, 166f), new Vector2(300f, 86f), new Vector2(0.5f, 0f));
         beachButton.onClick.AddListener(EnterBeach);
 
+        cityButton = AddButton(canvasObject.transform, "City Mission", "CITY", new Vector2(0f, 166f), new Vector2(220f, 86f), new Vector2(0.5f, 0f));
+        cityButton.onClick.AddListener(EnterCity);
+
         recruitButton = AddButton(canvasObject.transform, "Recruit Cleaner", "RECRUIT CLEANER · 50 COINS", new Vector2(0f, 86f), new Vector2(400f, 65f), new Vector2(0.5f, 0f));
         recruitButton.onClick.AddListener(RecruitCleaner);
 
@@ -127,9 +131,15 @@ public sealed class WorldMapController : MonoBehaviour
         if (beachButton != null) beachButton.interactable = beachUnlocked;
         if (beachButton != null && beachButton.GetComponentInChildren<TMP_Text>() != null)
             beachButton.GetComponentInChildren<TMP_Text>().text = beachUnlocked ? "BEACH · 3 ZONES" : "BEACH · LOCKED";
+        if (cityButton != null)
+        {
+            cityButton.interactable = EcoProgressSave.CityUnlocked;
+            TMP_Text label = cityButton.GetComponentInChildren<TMP_Text>();
+            if (label != null) label.text = !EcoProgressSave.CityUnlocked ? "CITY · LOCKED" : EcoProgressSave.CityComplete ? "REPLAY CITY" : "CITY · LEVEL 3";
+        }
         if (statusText != null)
         {
-            string completion = EcoProgressSave.BeachComplete ? "Island restored! Final victory earned." :
+            string completion = EcoProgressSave.CityComplete ? "City restored! All levels complete." : EcoProgressSave.BeachComplete ? "Beach complete · City unlocked" :
                 beachUnlocked ? "Park complete · Beach unlocked" : "Clean the Park to unlock the Beach";
             statusText.text = completion + "\nCleaners recruited: " + EcoProgressSave.RecruitedWorkers;
         }
@@ -152,6 +162,17 @@ public sealed class WorldMapController : MonoBehaviour
         }
         GameRunProgress.RestorePersistentProgress();
         SceneManager.LoadScene("Beach");
+    }
+
+    private void EnterCity()
+    {
+        if (!EcoProgressSave.CityUnlocked)
+        {
+            if (statusText != null) statusText.text = "Complete the Beach to unlock City.";
+            return;
+        }
+        GameRunProgress.RestorePersistentProgress();
+        SceneManager.LoadScene("City");
     }
 
     private void RecruitCleaner()

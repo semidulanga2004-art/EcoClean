@@ -6,6 +6,10 @@ public static class EcoProgressSave
     private const string ParkUnlockedKey = "EcoClean.ParkUnlocked";
     private const string ParkCompleteKey = "EcoClean.ParkComplete";
     private const string BeachCompleteKey = "EcoClean.BeachComplete";
+    private const string CityCompleteKey = "EcoClean.CityComplete";
+    private const string CityScoreKey = "EcoClean.CityScore";
+    private const string CityCleanedKey = "EcoClean.CityCleaned";
+    private const string CityTotalKey = "EcoClean.CityTotal";
     private const string ParkScoreKey = "EcoClean.ParkScore";
     private const string ParkCleanedKey = "EcoClean.ParkCleaned";
     private const string ParkTotalKey = "EcoClean.ParkTotal";
@@ -19,12 +23,17 @@ public static class EcoProgressSave
     public static bool ParkComplete => PlayerPrefs.GetInt(ParkCompleteKey, 0) != 0;
     public static bool BeachUnlocked => ParkComplete || PlayerPrefs.GetInt(ParkUnlockedKey, 0) != 0;
     public static bool BeachComplete => PlayerPrefs.GetInt(BeachCompleteKey, 0) != 0;
+    public static bool CityUnlocked => BeachComplete;
+    public static bool CityComplete => PlayerPrefs.GetInt(CityCompleteKey, 0) != 0;
     public static int ParkScore => PlayerPrefs.GetInt(ParkScoreKey, 0);
     public static int ParkCleaned => PlayerPrefs.GetInt(ParkCleanedKey, 0);
     public static int ParkTotal => PlayerPrefs.GetInt(ParkTotalKey, 0);
     public static int BeachScore => PlayerPrefs.GetInt(BeachScoreKey, 0);
     public static int BeachCleaned => PlayerPrefs.GetInt(BeachCleanedKey, 0);
     public static int BeachTotal => PlayerPrefs.GetInt(BeachTotalKey, 0);
+    public static int CityScore => PlayerPrefs.GetInt(CityScoreKey, 0);
+    public static int CityCleaned => PlayerPrefs.GetInt(CityCleanedKey, 0);
+    public static int CityTotal => PlayerPrefs.GetInt(CityTotalKey, 0);
     public static int EcoCoins => PlayerPrefs.GetInt(CoinsKey, 0);
     public static int RecruitedWorkers => PlayerPrefs.GetInt(WorkersKey, 0);
     public static int PuzzleStars => PlayerPrefs.GetInt(PuzzleStarsKey, 0);
@@ -173,6 +182,17 @@ public static class EcoProgressSave
         PlayerPrefs.Save();
     }
 
+    public static void CompleteCity(int score, int cleaned, int total)
+    {
+        bool firstCompletion = !CityComplete;
+        PlayerPrefs.SetInt(CityCompleteKey, 1);
+        PlayerPrefs.SetInt(CityScoreKey, score);
+        PlayerPrefs.SetInt(CityCleanedKey, cleaned);
+        PlayerPrefs.SetInt(CityTotalKey, total);
+        if (firstCompletion) AwardCoins(100);
+        PlayerPrefs.Save();
+    }
+
     public static void ResetRunResults()
     {
         PlayerPrefs.SetInt(ParkCompleteKey, 0);
@@ -183,6 +203,10 @@ public static class EcoProgressSave
         PlayerPrefs.SetInt(BeachScoreKey, 0);
         PlayerPrefs.SetInt(BeachCleanedKey, 0);
         PlayerPrefs.SetInt(BeachTotalKey, 0);
+        PlayerPrefs.SetInt(CityCompleteKey, 0);
+        PlayerPrefs.SetInt(CityScoreKey, 0);
+        PlayerPrefs.SetInt(CityCleanedKey, 0);
+        PlayerPrefs.SetInt(CityTotalKey, 0);
         PlayerPrefs.Save();
     }
 

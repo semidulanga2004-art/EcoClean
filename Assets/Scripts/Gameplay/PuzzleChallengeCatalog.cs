@@ -74,6 +74,7 @@ public static class PuzzleChallengeCatalog
 {
     public const string ParkLevel = "Level1.Park";
     public const string BeachLevel = "Level2.Beach";
+    public const string CityLevel = "Level3.City";
     public const string FutureLevel3 = "Level3.Future";
 
     private static readonly Dictionary<string, PuzzleLevelDefinition> levels = new Dictionary<string, PuzzleLevelDefinition>();
@@ -113,6 +114,18 @@ public static class PuzzleChallengeCatalog
                 Challenge("B2-03", "Food Stall Scraps", mixed, WasteTileKind.FoodWaste, 9, 18, 210, 330),
                 Challenge("B2-04", "Coastal Score Run", advanced, PuzzleObjectiveKind.ReachScore, WasteTileKind.PlasticCup, 330, 17, 330, 470),
                 Challenge("B2-05", "Final Beach Sweep", mixed, WasteTileKind.PlasticWrapper, 10, 17, 250, 390)
+            }));
+
+        RegisterLevel(CityLevel, new PuzzleLevelDefinition(CityLevel, "CITY PUZZLE CENTRE",
+            "City park", "Search the green space inside the City park.",
+            "CityBlock_Park", new Vector3(2f, 0f, 2f), 9f,
+            "Worker.City.SortingHelper", "City Sorting Helper", "CityBlock_Plaza",
+            new List<PuzzleChallengeDefinition>
+            {
+                Challenge("C3-01", "City Bottle Sweep", plastic, WasteTileKind.PlasticBottle, 9, 20, 140, 240),
+                Challenge("C3-02", "Plaza Paper Run", intermediate, WasteTileKind.Cardboard, 10, 19, 180, 290),
+                Challenge("C3-03", "Park Picnic Cleanup", mixed, WasteTileKind.FoodWaste, 9, 18, 210, 330),
+                Challenge("C3-04", "City Score Sprint", advanced, PuzzleObjectiveKind.ReachScore, WasteTileKind.PlasticCup, 330, 17, 330, 470)
             }));
     }
 

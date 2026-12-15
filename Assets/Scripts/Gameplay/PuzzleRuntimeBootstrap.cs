@@ -8,7 +8,8 @@ public static class PuzzleRuntimeBootstrap
     private static readonly Dictionary<string, string> sceneLevels = new Dictionary<string, string>
     {
         { "Gameplay_Level1_Repaired", PuzzleChallengeCatalog.ParkLevel },
-        { "Beach", PuzzleChallengeCatalog.BeachLevel }
+        { "Beach", PuzzleChallengeCatalog.BeachLevel },
+        { "City", PuzzleChallengeCatalog.CityLevel }
     };
     private static GameObject host;
 
