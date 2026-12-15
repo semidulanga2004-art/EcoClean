@@ -16,10 +16,6 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
     [SerializeField, Min(0f)] private float mouseSensitivity = 0.12f;
     [SerializeField, Range(-89f, 89f)] private float minimumVerticalAngle = -8f;
     [SerializeField, Range(-89f, 89f)] private float maximumVerticalAngle = 65f;
-    [Tooltip("Right-drag or optional left-drag orbit. Free Look locks the cursor for mouse-look.")]
-    [SerializeField] private bool freeLook;
-    [SerializeField] private bool allowLeftDragOrbit;
-
     [Header("Water")]
     [Tooltip("Keeps the camera this far from the water surface so the view is never cut by it.")]
     [SerializeField, Min(0f)] private float waterSurfaceClearance = 0.45f;
@@ -89,22 +85,10 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
         transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, rotationBlend);
     }
 
-    private void OnEnable()
-    {
-        if (freeLook)
-        {
-            SetCursorLocked(true);
-        }
-    }
-
     private void OnDisable()
     {
         trackedTouchId = -1;
         blockTouchInputUntilRelease = false;
-        if (freeLook)
-        {
-            SetCursorLocked(false);
-        }
     }
 
     private void ReadMouseOrbit()
@@ -115,40 +99,11 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             return;
         }
 
-        if (freeLook)
-        {
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-            {
-                SetCursorLocked(false);
-            }
-            else if (Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame &&
-                     (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
-            {
-                SetCursorLocked(true);
-            }
-
-            if (Cursor.lockState == CursorLockMode.Locked)
-            {
-                ApplyOrbitDelta(mouse.delta.ReadValue());
-            }
-
-            return;
-        }
-
         bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool rightDragging = mouse.rightButton.isPressed;
-        bool leftDragging = allowLeftDragOrbit && mouse.leftButton.isPressed && !pointerOverUi && mouse.delta.ReadValue().sqrMagnitude > 0.01f;
-        if (rightDragging || leftDragging)
+        if (mouse.rightButton.isPressed && !pointerOverUi)
         {
             ApplyOrbitDelta(mouse.delta.ReadValue());
         }
-    }
-
-    private static void SetCursorLocked(bool locked)
-    {
-        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !locked;
     }
 
     private bool ReadTouchOrbit()

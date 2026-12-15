@@ -1260,8 +1260,6 @@ MonoBehaviour:
   mouseSensitivity: 0.12
   minimumVerticalAngle: -8
   maximumVerticalAngle: 65
-  freeLook: 1
-  allowLeftDragOrbit: 1
   waterSurfaceClearance: 0.45
   followSmoothing: 0.15
   rotationSmoothing: 0.12

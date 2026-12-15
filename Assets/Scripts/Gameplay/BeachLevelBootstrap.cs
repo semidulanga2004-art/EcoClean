@@ -205,7 +205,9 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         PlayerMovement player = FindFirstObjectByType<PlayerMovement>();
         if (player != null)
         {
-            Vector3 spawn = new Vector3(-6f, 0f, -27f);
+            // Start inside the active Shoreline area so the first visible litter
+            // and sorting stations match the zone progression gate.
+            Vector3 spawn = GetZoneCenters()[0] + new Vector3(0f, 0f, -5f);
             spawn.y = GetGroundHeight(spawn) + 0.04f;
             player.transform.position = spawn;
         }
