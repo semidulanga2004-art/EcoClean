@@ -19,6 +19,7 @@ namespace EcoClean.Victory
                 Debug.LogWarning("VictorySceneButton: Scene Name is empty.", this);
                 return;
             }
+            if (sceneName == "Gameplay" || sceneName == "Gameplay_Level1_Repaired" || sceneName == "WorldMap" || sceneName == "MainMenu") GameRunProgress.Reset();
             SceneManager.LoadScene(sceneName);
         }
     }

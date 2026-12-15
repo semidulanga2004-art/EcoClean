@@ -289,10 +289,10 @@ MonoBehaviour:
   cleanedText: {fileID: 2020134145}
   totalText: {fileID: 1862430560}
   percentageText: {fileID: 1918825777}
-  scoreFormat: 'Final Score: {0}'
+  scoreFormat: 'Combined Score: {0}'
   cleanedFormat: 'Items Cleaned: {0}'
   totalFormat: 'Total Items: {0}'
-  percentageFormat: 'Park Cleaned: {0:0}%'
+  percentageFormat: 'Overall Cleaning: {0:0}%'
   progressFill: {fileID: 1275355034}
   ratingText: {fileID: 1701149893}
   animateCountUp: 1
@@ -301,7 +301,7 @@ MonoBehaviour:
   ratingHigh: Great Cleaner!
   ratingMid: Good Start!
   ratingLow: Keep Going!
-  showPreviewInEditor: 1
+  showPreviewInEditor: 0
   previewValues:
     finalScore: 1250
     cleanedCount: 18
@@ -5550,7 +5550,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28d90600dbcd2274daae9060afcbddc9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EcoClean.Victory.VictorySceneButton
-  sceneName: Gameplay
+  sceneName: WorldMap
 --- !u!114 &1184967692
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -27,10 +27,10 @@ namespace EcoClean.Victory
         [SerializeField] private TMP_Text percentageText;
 
         [Header("Text formats")]
-        [SerializeField] private string scoreFormat = "Final Score: {0}";
+        [SerializeField] private string scoreFormat = "Combined Score: {0}";
         [SerializeField] private string cleanedFormat = "Items Cleaned: {0}";
         [SerializeField] private string totalFormat = "Total Items: {0}";
-        [SerializeField] private string percentageFormat = "Park Cleaned: {0:0}%";
+        [SerializeField] private string percentageFormat = "Overall Cleaning: {0:0}%";
 
         [Header("Optional extras (leave empty to skip)")]
         [Tooltip("An Image with Image Type = Filled (Horizontal).")]
@@ -46,7 +46,7 @@ namespace EcoClean.Victory
         [SerializeField] private string ratingLow = "Keep Going!";
 
         [Header("EDITOR PREVIEW ONLY (not real data)")]
-        [SerializeField] private bool showPreviewInEditor = true;
+        [SerializeField] private bool showPreviewInEditor = false;
         [SerializeField] private VictoryResultsData previewValues = new VictoryResultsData(1250, 18, 20, 90f);
 
         private Coroutine running;
@@ -106,7 +106,12 @@ namespace EcoClean.Victory
             if (progressFill != null) progressFill.fillAmount = (pct * progress) / 100f;
 
             if (ratingText != null)
-                ratingText.text = progress >= 1f ? GetRating(pct) : string.Empty;
+            {
+                if (progress < 1f) ratingText.text = string.Empty;
+                else if (data.hasLevelScores)
+                    ratingText.text = "<size=75%>Park " + data.parkScore + "  |  Beach " + data.beachScore + "</size>   " + GetRating(pct);
+                else ratingText.text = GetRating(pct);
+            }
         }
 
         private string GetRating(float pct)

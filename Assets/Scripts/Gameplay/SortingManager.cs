@@ -39,6 +39,15 @@ public sealed class SortingManager : MonoBehaviour
     private TMP_Text popupButtonText;
     private Button popupButton;
     private int area1PopupPhase;
+    private bool beachLevel;
+
+    public void ConfigureBeach(TMP_Text score, TMP_Text feedback, TMP_Text progress)
+    {
+        beachLevel = true;
+        scoreText = score;
+        feedbackText = feedback;
+        progressText = progress;
+    }
 
     private void Awake()
     {
@@ -52,10 +61,11 @@ public sealed class SortingManager : MonoBehaviour
 
     private void Start()
     {
+        beachLevel = beachLevel || SceneManager.GetActiveScene().name == "Beach";
         player = FindFirstObjectByType<PlayerMovement>();
         entranceGate = FindFirstObjectByType<Area2EntranceGate>();
         totalArea1 = CountWaste(ParkArea.Area1);
-        totalArea2 = CountWaste(ParkArea.Area2);
+        totalArea2 = beachLevel ? 0 : CountWaste(ParkArea.Area2);
         UpdateScore();
         UpdateProgress();
         if (feedbackText != null) feedbackText.text = "Select waste, then select a bin.";
@@ -84,9 +94,28 @@ public sealed class SortingManager : MonoBehaviour
             return;
         }
 
+        if (beachLevel)
+        {
+            BeachZoneManager zones = FindFirstObjectByType<BeachZoneManager>();
+            int activeZone = zones != null ? zones.GetNextZoneToRestore() : 0;
+            if (activeZone >= 0 && (selectedWaste.beachZone != activeZone || bin.beachZone != activeZone))
+            {
+                if (feedbackText != null) feedbackText.text = "Finish the current Beach zone before cleaning the next one.";
+                selectedWaste = null;
+                return;
+            }
+        }
+
         if (bin.area != selectedWaste.area)
         {
             if (feedbackText != null) feedbackText.text = "Use the sorting station in this area.";
+            selectedWaste = null;
+            return;
+        }
+
+        if (beachLevel && bin.beachZone != selectedWaste.beachZone)
+        {
+            if (feedbackText != null) feedbackText.text = "Use a sorting station in this zone.";
             selectedWaste = null;
             return;
         }
@@ -97,6 +126,11 @@ public sealed class SortingManager : MonoBehaviour
             score += 10;
             HashSet<int> cleaned = sortedWaste.area == ParkArea.Area2 ? cleanedArea2 : cleanedArea1;
             cleaned.Add(sortedWaste.GetInstanceID());
+            if (beachLevel)
+            {
+                BeachZoneManager zones = FindFirstObjectByType<BeachZoneManager>();
+                if (zones != null) zones.ReportSorted(sortedWaste.beachZone);
+            }
             Destroy(sortedWaste.gameObject);
             if (feedbackText != null) feedbackText.text = "Correct! +10 points";
         }
@@ -114,6 +148,15 @@ public sealed class SortingManager : MonoBehaviour
 
     private void CheckCompletion()
     {
+        BeachZoneManager beachZones = beachLevel ? FindFirstObjectByType<BeachZoneManager>() : null;
+        if (beachLevel && !area2Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1 && beachZones != null && beachZones.AllRestored)
+        {
+            area2Complete = true;
+            GameRunProgress.CompleteBeach(score, cleanedArea1.Count, totalArea1);
+            if (feedbackText != null) feedbackText.text = "Beach cleaned! Final results are ready.";
+            ShowFinalCompletion("BEACH CLEANED!", "Wonderful work! The whole coastline is clean.", "Victory");
+            return;
+        }
         if (!area1Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1)
         {
             area1Complete = true;
@@ -125,13 +168,15 @@ public sealed class SortingManager : MonoBehaviour
         if (!area2Complete && totalArea2 > 0 && cleanedArea2.Count >= totalArea2)
         {
             area2Complete = true;
-            int completedCount = cleanedArea1.Count + cleanedArea2.Count;
-            int totalCount = totalArea1 + totalArea2;
-            float percentage = completedCount * 100f / Mathf.Max(1, totalCount);
-            VictoryResultsHandoff.Set(score, completedCount, totalCount, percentage);
+            int coinsEarned = GameRunProgress.CompletePark(score, cleanedArea1.Count + cleanedArea2.Count, totalArea1 + totalArea2);
             if (feedbackText != null) feedbackText.text = "AREA 2 COMPLETE! " + cleanedArea2.Count + " / " + totalArea2;
-            ShowArea2Completion();
+            ShowArea2Completion(coinsEarned);
         }
+    }
+
+    public void CheckBeachCompletionAfterRestoration()
+    {
+        if (beachLevel) CheckCompletion();
     }
 
     private void ShowArea1Completion()
@@ -176,24 +221,87 @@ public sealed class SortingManager : MonoBehaviour
         popupButton.interactable = true;
     }
 
-    private void ShowArea2Completion()
+    private void ShowArea2Completion(int coinsEarned)
     {
         BuildCompletionUiIfNeeded();
         completionUiOpen = true;
         if (player != null) player.SetMovementLocked(true);
         popupButton.gameObject.SetActive(false);
-        popupTitle.text = "AREA 2 COMPLETE!";
-        popupBody.text = "Amazing work! You've cleaned the whole park.\n\nYour results are ready.";
+        popupTitle.text = "PARK COMPLETE!";
+        popupBody.text = "Park results: " + score + " points and " + (cleanedArea1.Count + cleanedArea2.Count) + " / " + (totalArea1 + totalArea2) + " items sorted.\n\nEco Coins: +" + coinsEarned + "\nNext stop: your island map.";
         ShowPopup();
         popupButton.gameObject.SetActive(false);
-        StartCoroutine(LoadVictoryAfterCelebration());
+        StartCoroutine(CelebrateParkAndReturnToMap());
     }
 
-    private IEnumerator LoadVictoryAfterCelebration()
+    private IEnumerator CelebrateParkAndReturnToMap()
+    {
+        if (player != null)
+        {
+            Transform timmy = player.transform;
+            Vector3 start = timmy.position;
+            for (int hop = 0; hop < 2; hop++)
+            {
+                float elapsed = 0f;
+                while (elapsed < 0.72f)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float phase = Mathf.Clamp01(elapsed / 0.72f);
+                    timmy.position = start + Vector3.up * (1.15f * Mathf.Sin(phase * Mathf.PI));
+                    yield return null;
+                }
+                timmy.position = start;
+            }
+            CreateCelebrationBurst(start + Vector3.up * 1.1f);
+        }
+
+        yield return new WaitForSecondsRealtime(1.3f);
+        yield return AnimatePopupOut();
+        SceneManager.LoadScene("WorldMap");
+    }
+
+    private static void CreateCelebrationBurst(Vector3 position)
+    {
+        GameObject effectObject = new GameObject("Park Completion Confetti");
+        effectObject.transform.position = position;
+        ParticleSystem effect = effectObject.AddComponent<ParticleSystem>();
+        var main = effect.main;
+        main.duration = 1.7f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.4f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3.2f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.4f, 0.9f, 0.48f), new Color(1f, 0.84f, 0.27f));
+        main.gravityModifier = 0.45f;
+        var emission = effect.emission;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 45) });
+        var shape = effect.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 32f;
+        shape.radius = 0.25f;
+        effect.Play();
+        Destroy(effectObject, 3f);
+    }
+
+    private void ShowFinalCompletion(string title, string body, string scene)
+    {
+        BuildCompletionUiIfNeeded();
+        completionUiOpen = true;
+        if (player != null) player.SetMovementLocked(true);
+        popupTitle.text = title;
+        popupBody.text = body;
+        popupButton.gameObject.SetActive(false);
+        ShowPopup();
+        popupButton.gameObject.SetActive(false);
+        StartCoroutine(LoadNextSceneAfterCelebration(scene));
+    }
+
+    private IEnumerator LoadNextSceneAfterCelebration(string scene)
     {
         yield return new WaitForSecondsRealtime(2.6f);
         yield return AnimatePopupOut();
-        SceneManager.LoadScene("Victory");
+        SceneManager.LoadScene(scene);
     }
 
     private void BuildCompletionUiIfNeeded()
@@ -368,9 +476,25 @@ public sealed class SortingManager : MonoBehaviour
         if (progressText == null && progressFill == null) return;
         ParkArea active = GetActiveArea();
         int cleaned = active == ParkArea.Area2 ? cleanedArea2.Count : cleanedArea1.Count;
-        int total = active == ParkArea.Area2 ? totalArea2 : totalArea1;
+        int total = beachLevel ? totalArea1 : active == ParkArea.Area2 ? totalArea2 : totalArea1;
         int percentage = total > 0 ? Mathf.RoundToInt(cleaned * 100f / total) : 0;
-        if (progressText != null) progressText.text = "AREA " + (active == ParkArea.Area2 ? "2" : "1") + " CLEANED: " + cleaned + " / " + total + " (" + percentage + "%)";
+        if (progressText != null)
+        {
+            if (beachLevel)
+            {
+                BeachZoneManager zones = FindFirstObjectByType<BeachZoneManager>();
+                int zone = zones != null && player != null ? zones.GetZoneAtPosition(player.transform.position) : 0;
+                string zoneName = BeachLevelBootstrap.ZoneNames[Mathf.Clamp(zone, 0, BeachLevelBootstrap.ZoneCount - 1)];
+                int zoneCleaned = zones != null ? zones.GetSorted(zone) : 0;
+                int zoneTotal = zones != null ? zones.GetTotal(zone) : 0;
+                progressText.text = "ZONE " + (zone + 1) + "/3 · " + zoneName + " " + zoneCleaned + "/" + zoneTotal +
+                    "   |   BEACH CLEANED " + cleaned + "/" + total + " (" + percentage + "%)";
+            }
+            else
+            {
+                progressText.text = "AREA " + (active == ParkArea.Area2 ? "2" : "1") + " CLEANED: " + cleaned + " / " + total + " (" + percentage + "%)";
+            }
+        }
         if (progressFill != null) progressFill.fillAmount = total > 0 ? Mathf.Clamp01((float)cleaned / total) : 0f;
     }
 

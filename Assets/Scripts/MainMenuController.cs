@@ -6,7 +6,7 @@ public class MainMenuController : MonoBehaviour
 {
     public GameObject instructionsPanel;
 
-    public string gameplaySceneName = "Gameplay";
+    public string gameplaySceneName = "Introduction";
 
     public void ShowInstructions()
     {
@@ -20,6 +20,7 @@ public class MainMenuController : MonoBehaviour
 
     public void PlayGame()
     {
+        GameRunProgress.Reset();
         SceneManager.LoadScene(gameplaySceneName);
     }
 

@@ -13,6 +13,9 @@ namespace EcoClean.Victory
         public int cleanedCount;
         public int totalCount;
         public float percentage;
+        public int parkScore;
+        public int beachScore;
+        public bool hasLevelScores;
 
         public VictoryResultsData(int finalScore, int cleanedCount, int totalCount, float percentage)
         {
@@ -20,6 +23,17 @@ namespace EcoClean.Victory
             this.cleanedCount = cleanedCount;
             this.totalCount = totalCount;
             this.percentage = percentage;
+            parkScore = 0;
+            beachScore = 0;
+            hasLevelScores = false;
+        }
+
+        public VictoryResultsData(int parkScore, int beachScore, int finalScore, int cleanedCount, int totalCount, float percentage)
+            : this(finalScore, cleanedCount, totalCount, percentage)
+        {
+            this.parkScore = parkScore;
+            this.beachScore = beachScore;
+            hasLevelScores = true;
         }
     }
 
@@ -36,6 +50,12 @@ namespace EcoClean.Victory
         public static void Set(int finalScore, int cleanedCount, int totalCount, float percentage)
         {
             Pending = new VictoryResultsData(finalScore, cleanedCount, totalCount, percentage);
+            HasPending = true;
+        }
+
+        public static void SetFinal(int parkScore, int beachScore, int finalScore, int cleanedCount, int totalCount, float percentage)
+        {
+            Pending = new VictoryResultsData(parkScore, beachScore, finalScore, cleanedCount, totalCount, percentage);
             HasPending = true;
         }
 

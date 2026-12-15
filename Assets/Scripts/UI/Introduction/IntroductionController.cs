@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 public class IntroductionController : MonoBehaviour
 {
     [Header("Scene")]
-    [SerializeField] private string gameplaySceneName = "Gameplay";
+    [SerializeField] private string gameplaySceneName = "WorldMap";
 
     [Header("Fade")]
     [SerializeField] private CanvasGroup fadeGroup;

@@ -16,9 +16,9 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
     [SerializeField, Min(0f)] private float mouseSensitivity = 0.12f;
     [SerializeField, Range(-89f, 89f)] private float minimumVerticalAngle = -8f;
     [SerializeField, Range(-89f, 89f)] private float maximumVerticalAngle = 65f;
-    [Tooltip("Look around by moving the mouse (cursor locked; Esc frees it, click to lock again). " +
-             "Off: orbit by right-drag, keeping the cursor free for clicking objects.")]
+    [Tooltip("Right-drag or optional left-drag orbit. Free Look locks the cursor for mouse-look.")]
     [SerializeField] private bool freeLook;
+    [SerializeField] private bool allowLeftDragOrbit;
 
     [Header("Water")]
     [Tooltip("Keeps the camera this far from the water surface so the view is never cut by it.")]
@@ -136,7 +136,10 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             return;
         }
 
-        if (mouse.rightButton.isPressed)
+        bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        bool rightDragging = mouse.rightButton.isPressed;
+        bool leftDragging = allowLeftDragOrbit && mouse.leftButton.isPressed && !pointerOverUi && mouse.delta.ReadValue().sqrMagnitude > 0.01f;
+        if (rightDragging || leftDragging)
         {
             ApplyOrbitDelta(mouse.delta.ReadValue());
         }

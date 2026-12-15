@@ -304,9 +304,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "WASD move  \u2022  Mouse look (Esc frees cursor)  \u2022  Walk into rocks
-    to climb  \u2022  C dive / come up  \u2022  Space walk out at shore  \u2022 
-    Hold E boat"
+  m_text: "WASD move  \u2022  Click litter, then the matching bin  \u2022  Drag to
+    look \u2022  Walk into rocks to climb  \u2022  C dive / come up  \u2022  Space
+    walk out at shore  \u2022  Hold E boat"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 1284384474}
@@ -580,6 +580,50 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &990000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 990000002}
+  - component: {fileID: 990000003}
+  m_Layer: 0
+  m_Name: Beach Gameplay Bootstrap
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &990000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &990000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33ca35eaef8841388cb17b149faab157, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BeachLevelBootstrap
 --- !u!1 &1224533743
 GameObject:
   m_ObjectHideFlags: 0
@@ -1217,6 +1261,7 @@ MonoBehaviour:
   minimumVerticalAngle: -8
   maximumVerticalAngle: 65
   freeLook: 1
+  allowLeftDragOrbit: 1
   waterSurfaceClearance: 0.45
   followSmoothing: 0.15
   rotationSmoothing: 0.12
@@ -1346,9 +1391,41 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1613548260124147571, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4279508894
+      objectReference: {fileID: 0}
+    - target: {fileID: 1613548260124147571, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 2283754778308858471, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4279508894
+      objectReference: {fileID: 0}
+    - target: {fileID: 2283754778308858471, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 4224405299495859596, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4279508894
+      objectReference: {fileID: 0}
+    - target: {fileID: 4224405299495859596, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
     - target: {fileID: 5554793913752551730, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
       propertyPath: m_Name
       value: EcoBeachLevel
+      objectReference: {fileID: 0}
+    - target: {fileID: 5854857907238468530, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4293325554
+      objectReference: {fileID: 0}
+    - target: {fileID: 5854857907238468530, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
       objectReference: {fileID: 0}
     - target: {fileID: 6230157183623874335, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1389,6 +1466,22 @@ PrefabInstance:
     - target: {fileID: 6230157183623874335, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6383110808401909414, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4293325554
+      objectReference: {fileID: 0}
+    - target: {fileID: 6383110808401909414, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 8381549500956466265, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4293325554
+      objectReference: {fileID: 0}
+    - target: {fileID: 8381549500956466265, guid: c94eaacf5a0f0024aa6e9ee2eb30e4aa, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1487,3 +1580,4 @@ SceneRoots:
   - {fileID: 8344568366259322581}
   - {fileID: 1615024348}
   - {fileID: 7868234}
+  - {fileID: 990000002}

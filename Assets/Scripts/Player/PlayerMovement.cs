@@ -313,7 +313,7 @@ public sealed class PlayerMovement : MonoBehaviour
                 warnedAboutMoveAction = true;
             }
 
-            return Vector2.zero;
+            return ReadKeyboardMoveInput();
         }
 
         // The referenced action is owned by its input-map owner (for example PlayerInput).
@@ -328,10 +328,24 @@ public sealed class PlayerMovement : MonoBehaviour
                 warnedAboutMoveAction = true;
             }
 
-            return Vector2.zero;
+            return ReadKeyboardMoveInput();
         }
 
-        return moveAction.action.ReadValue<Vector2>();
+        Vector2 actionInput = moveAction.action.ReadValue<Vector2>();
+        return actionInput.sqrMagnitude > 0.0001f ? actionInput : ReadKeyboardMoveInput();
+    }
+
+    // Keep keyboard movement available if a scene or PlayerInput action map has not
+    // enabled the serialized Move action yet. This uses the same Input System keyboard.
+    private static Vector2 ReadKeyboardMoveInput()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null) return Vector2.zero;
+        float x = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1f : 0f) -
+                  (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1f : 0f);
+        float y = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1f : 0f) -
+                  (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1f : 0f);
+        return new Vector2(x, y);
     }
 
     private Transform GetMovementCamera()
