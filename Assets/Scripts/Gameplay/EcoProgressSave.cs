@@ -14,6 +14,7 @@ public static class EcoProgressSave
     private const string BeachTotalKey = "EcoClean.BeachTotal";
     private const string CoinsKey = "EcoClean.EcoCoins";
     private const string WorkersKey = "EcoClean.RecruitedWorkers";
+    private const string PuzzleStarsKey = "EcoClean.PuzzleStars";
 
     public static bool ParkComplete => PlayerPrefs.GetInt(ParkCompleteKey, 0) != 0;
     public static bool BeachUnlocked => ParkComplete || PlayerPrefs.GetInt(ParkUnlockedKey, 0) != 0;
@@ -26,6 +27,92 @@ public static class EcoProgressSave
     public static int BeachTotal => PlayerPrefs.GetInt(BeachTotalKey, 0);
     public static int EcoCoins => PlayerPrefs.GetInt(CoinsKey, 0);
     public static int RecruitedWorkers => PlayerPrefs.GetInt(WorkersKey, 0);
+    public static int PuzzleStars => PlayerPrefs.GetInt(PuzzleStarsKey, 0);
+
+    public static int GetPuzzleBestStars(string challengeId) =>
+        PlayerPrefs.GetInt("EcoClean.Puzzle.BestStars." + SafeId(challengeId), 0);
+
+    public static bool IsPuzzleChallengeCompleted(string challengeId) => GetPuzzleBestStars(challengeId) > 0;
+
+    /// <returns>New stars added to the permanent balance.</returns>
+    public static int RecordPuzzleResult(string challengeId, int stars)
+    {
+        if (string.IsNullOrWhiteSpace(challengeId)) return 0;
+        stars = Mathf.Clamp(stars, 0, 3);
+        string key = "EcoClean.Puzzle.BestStars." + SafeId(challengeId);
+        int previous = PlayerPrefs.GetInt(key, 0);
+        if (stars <= previous) return 0;
+
+        int awarded = stars - previous;
+        PlayerPrefs.SetInt(key, stars);
+        PlayerPrefs.SetInt(PuzzleStarsKey, PuzzleStars + awarded);
+        PlayerPrefs.Save();
+        return awarded;
+    }
+
+    public static int NextPuzzleSeed(string challengeId)
+    {
+        string key = "EcoClean.Puzzle.Seed." + SafeId(challengeId);
+        int seed = PlayerPrefs.GetInt(key, 0) + 1;
+        PlayerPrefs.SetInt(key, seed);
+        PlayerPrefs.Save();
+        return seed;
+    }
+
+    public static bool TryRememberPuzzleLayout(string challengeId, string layoutHash)
+    {
+        if (string.IsNullOrWhiteSpace(challengeId) || string.IsNullOrWhiteSpace(layoutHash)) return false;
+        string key = "EcoClean.Puzzle.History." + SafeId(challengeId);
+        string[] recent = PlayerPrefs.GetString(key, string.Empty).Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries);
+        foreach (string oldHash in recent) if (oldHash == layoutHash) return false;
+        var history = new System.Collections.Generic.List<string>(recent) { layoutHash };
+        if (history.Count > 8) history.RemoveAt(0);
+        PlayerPrefs.SetString(key, string.Join(",", history));
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    public static bool HasHiddenWasteClue(string levelId) =>
+        PlayerPrefs.GetInt("EcoClean.Clue.Revealed." + SafeId(levelId), 0) != 0;
+
+    public static bool HasFoundHiddenWaste(string levelId) =>
+        PlayerPrefs.GetInt("EcoClean.HiddenWaste.Found." + SafeId(levelId), 0) != 0;
+
+    public static bool TryRevealHiddenWasteClue(string levelId)
+    {
+        if (string.IsNullOrWhiteSpace(levelId) || HasHiddenWasteClue(levelId) || HasFoundHiddenWaste(levelId) || PuzzleStars < 1)
+            return false;
+        PlayerPrefs.SetInt(PuzzleStarsKey, PuzzleStars - 1);
+        PlayerPrefs.SetInt("EcoClean.Clue.Revealed." + SafeId(levelId), 1);
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    public static bool MarkHiddenWasteFound(string levelId)
+    {
+        if (string.IsNullOrWhiteSpace(levelId) || HasFoundHiddenWaste(levelId)) return false;
+        PlayerPrefs.SetInt("EcoClean.HiddenWaste.Found." + SafeId(levelId), 1);
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    public static bool IsWorkerChallengeUnlocked(string workerId) =>
+        PlayerPrefs.GetInt("EcoClean.Worker.Unlocked." + SafeId(workerId), 0) != 0;
+
+    public static bool IsWorkerChallengeRecruited(string workerId) =>
+        PlayerPrefs.GetInt("EcoClean.Worker.Recruited." + SafeId(workerId), 0) != 0;
+
+    public static bool CompleteWorkerRecruitmentChallenge(string workerId)
+    {
+        if (string.IsNullOrWhiteSpace(workerId) || IsWorkerChallengeUnlocked(workerId)) return false;
+        PlayerPrefs.SetInt("EcoClean.Worker.Unlocked." + SafeId(workerId), 1);
+        string orderKey = "EcoClean.Worker.UnlockOrder";
+        string order = PlayerPrefs.GetString(orderKey, string.Empty);
+        if (System.Array.IndexOf(order.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries), workerId) < 0)
+            PlayerPrefs.SetString(orderKey, string.IsNullOrEmpty(order) ? workerId : order + "," + workerId);
+        PlayerPrefs.Save();
+        return true;
+    }
 
     public static void CompletePark(int score, int cleaned, int total)
     {
@@ -59,9 +146,23 @@ public static class EcoProgressSave
         if (EcoCoins < cost) return false;
         PlayerPrefs.SetInt(CoinsKey, EcoCoins - cost);
         PlayerPrefs.SetInt(WorkersKey, RecruitedWorkers + 1);
+        string workerId = FindNextUnlockedWorker();
+        if (!string.IsNullOrEmpty(workerId))
+            PlayerPrefs.SetInt("EcoClean.Worker.Recruited." + SafeId(workerId), 1);
         PlayerPrefs.Save();
         return true;
     }
+
+    private static string FindNextUnlockedWorker()
+    {
+        string[] workerIds = PlayerPrefs.GetString("EcoClean.Worker.UnlockOrder", string.Empty)
+            .Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries);
+        foreach (string workerId in workerIds)
+            if (IsWorkerChallengeUnlocked(workerId) && !IsWorkerChallengeRecruited(workerId)) return workerId;
+        return string.Empty;
+    }
+
+    private static string SafeId(string id) => id.Replace("/", "_").Replace("\\", "_").Replace(",", "_");
 
     public static void CompleteBeach(int score, int cleaned, int total)
     {
