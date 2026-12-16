@@ -22,6 +22,7 @@ namespace EcoClean.Victory
     {
         [Header("UI references")]
         [SerializeField] private TMP_Text scoreText;
+        [SerializeField] private TMP_Text penaltyText;
         [SerializeField] private TMP_Text cleanedText;
         [SerializeField] private TMP_Text totalText;
         [SerializeField] private TMP_Text percentageText;
@@ -73,6 +74,7 @@ namespace EcoClean.Victory
 
         public void ShowResults(VictoryResultsData data)
         {
+            if (penaltyText) penaltyText.text = $"Total penalties: {data.totalPenalties} points";
             if (running != null) StopCoroutine(running);
 
             if (animateCountUp && countUpDuration > 0f && Application.isPlaying)

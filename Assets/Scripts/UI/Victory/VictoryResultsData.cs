@@ -10,13 +10,15 @@ namespace EcoClean.Victory
     public struct VictoryResultsData
     {
         public int finalScore;
+        public int totalPenalties;
         public int cleanedCount;
         public int totalCount;
         public float percentage;
 
-        public VictoryResultsData(int finalScore, int cleanedCount, int totalCount, float percentage)
+        public VictoryResultsData(int finalScore, int cleanedCount, int totalCount, float percentage, int totalPenalties = 0)
         {
             this.finalScore = finalScore;
+            this.totalPenalties = totalPenalties;
             this.cleanedCount = cleanedCount;
             this.totalCount = totalCount;
             this.percentage = percentage;
@@ -33,9 +35,9 @@ namespace EcoClean.Victory
         public static bool HasPending { get; private set; }
         public static VictoryResultsData Pending { get; private set; }
 
-        public static void Set(int finalScore, int cleanedCount, int totalCount, float percentage)
+        public static void Set(int finalScore, int cleanedCount, int totalCount, float percentage, int totalPenalties = 0)
         {
-            Pending = new VictoryResultsData(finalScore, cleanedCount, totalCount, percentage);
+            Pending = new VictoryResultsData(finalScore, cleanedCount, totalCount, percentage, totalPenalties);
             HasPending = true;
         }
 

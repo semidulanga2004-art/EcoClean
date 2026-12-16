@@ -26,11 +26,13 @@ public sealed class SortingManager : MonoBehaviour
     private PlayerMovement player;
     private Area2EntranceGate entranceGate;
     private int score;
+    private int totalPenalties;
     private int totalArea1;
     private int totalArea2;
     private bool area1Complete;
     private bool area2Complete;
     private bool completionUiOpen;
+    public bool ClockPaused => completionUiOpen || (entranceGate && entranceGate.IsAnimating);
 
     private CanvasGroup popupGroup;
     private RectTransform popupCard;
@@ -102,8 +104,8 @@ public sealed class SortingManager : MonoBehaviour
         }
         else
         {
-            score -= 5;
-            if (feedbackText != null) feedbackText.text = "Wrong bin! -5 points";
+            int lost = DeductPoints(5);
+            if (feedbackText != null) feedbackText.text = lost > 0 ? $"Wrong bin! -{lost} points" : "Wrong bin! Score stays at zero.";
         }
 
         selectedWaste = null;
@@ -128,7 +130,7 @@ public sealed class SortingManager : MonoBehaviour
             int completedCount = cleanedArea1.Count + cleanedArea2.Count;
             int totalCount = totalArea1 + totalArea2;
             float percentage = completedCount * 100f / Mathf.Max(1, totalCount);
-            VictoryResultsHandoff.Set(score, completedCount, totalCount, percentage);
+            VictoryResultsHandoff.Set(score, completedCount, totalCount, percentage, totalPenalties);
             if (feedbackText != null) feedbackText.text = "AREA 2 COMPLETE! " + cleanedArea2.Count + " / " + totalArea2;
             ShowArea2Completion();
         }
@@ -356,6 +358,22 @@ public sealed class SortingManager : MonoBehaviour
             if (item != null && item.isActiveAndEnabled && item.gameObject.activeInHierarchy && item.area == area) count++;
         }
         return count;
+    }
+
+    private int DeductPoints(int requested)
+    {
+        int lost = Mathf.Clamp(requested, 0, score);
+        score -= lost;
+        totalPenalties += lost;
+        return lost;
+    }
+
+    public void ApplyTimePenalty(int points)
+    {
+        int lost = DeductPoints(points);
+        UpdateScore();
+        if (feedbackText != null) feedbackText.text = lost > 0 ? $"<color=#FFB49C>Overtime! -{lost} points.</color>   Keep cleaning!"
+            : "Overtime! Score stays at zero. Keep cleaning!";
     }
 
     private void UpdateScore()
