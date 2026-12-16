@@ -115,6 +115,13 @@ public sealed class EnvironmentTimer : MonoBehaviour
         Refresh();
     }
 
+    public void AwardBeachPickup()
+    {
+        beachScore += 10;
+        lastSecond = int.MinValue;
+        Refresh();
+    }
+
     private void Refresh()
     {
         int seconds = (int)System.Math.Ceiling(remaining);
