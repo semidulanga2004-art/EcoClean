@@ -362,7 +362,7 @@ public static class EcoCleanArea2Builder
             AddBox(root, "South gate pillar", new Vector3(0, 2.15f, 5.2f), new Vector3(0.8f, 4.3f, 0.8f), stone, true);
             AddBox(root, "Open gate lintel", new Vector3(0, 4.45f, 0), new Vector3(0.58f, 0.42f, 10.7f), timber, true);
             AddBox(root, "Welcome sign board", new Vector3(-0.06f, 3.74f, 0), new Vector3(0.18f, 1.0f, 6.6f), timber, true);
-            AddText(root, "GateStateLabel", "AREA 2 LOCKED", new Vector3(-0.17f, 3.72f, 0), new Vector3(0, -90, 0), 0.16f, new Color(1f, 0.78f, 0.28f, 1f));
+            AddText(root, "GateStateLabel", "AREA 2 LOCKED", new Vector3(-0.17f, 3.72f, 0), new Vector3(0, 90, 0), 0.115f, new Color(1f, 0.78f, 0.28f, 1f));
 
             GameObject barrier = AddBox(root, "GateBarrier", new Vector3(0f, 1.2f, 0f), new Vector3(0.35f, 2.4f, 4.9f), iron, true);
             Renderer barrierRenderer = barrier.GetComponent<Renderer>();
@@ -422,8 +422,8 @@ public static class EcoCleanArea2Builder
             AddModel(root, ModelFolder + "Flower.fbx", "Garden flower bed", new Vector3(22.0f, 0.05f, 12.5f), Quaternion.identity, Vector3.one * 86f, false);
             AddModel(root, ModelFolder + "Flower.fbx", "Pathside flower patch", new Vector3(31.8f, 0.05f, 7.5f), Quaternion.Euler(0, 18, 0), Vector3.one * 74f, false);
             AddBox(root, "Garden signpost", new Vector3(13.2f, 0.82f, 10.0f), new Vector3(0.18f, 1.64f, 0.18f), iron, true);
-            AddBox(root, "Garden sign plate", new Vector3(13.2f, 1.6f, 10.0f), new Vector3(0.24f, 0.55f, 1.25f), timber, true);
-            AddText(root, "Garden sign lettering", "COMMUNITY GARDEN", new Vector3(13.04f, 1.5f, 10.0f), new Vector3(0, -90, 0), 0.09f, Color.white);
+            AddBox(root, "Garden sign plate", new Vector3(13.2f, 1.6f, 10.0f), new Vector3(0.24f, 0.55f, 3.8f), timber, true);
+            AddText(root, "Garden sign lettering", "COMMUNITY GARDEN", new Vector3(13.04f, 1.6f, 10.0f), new Vector3(0, 90, 0), 0.055f, Color.white);
         });
     }
 
