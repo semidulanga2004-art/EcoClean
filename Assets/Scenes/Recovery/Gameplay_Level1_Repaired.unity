@@ -1038,7 +1038,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9815db418e0d4839b1d313a942835272, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::EnvironmentTimer
-  minutes: 20
+  minutes: 10
   penalty: 5
 --- !u!114 &280395624
 MonoBehaviour:

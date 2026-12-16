@@ -50,10 +50,15 @@ namespace EcoClean.Victory
         [SerializeField] private bool showPreviewInEditor = true;
         [SerializeField] private VictoryResultsData previewValues = new VictoryResultsData(1250, 18, 20, 90f);
 
+        [SerializeField] private AudioSource music;
+        [SerializeField] private AudioSource chime;
         private Coroutine running;
 
         private void Start()
         {
+            if (music && music.clip)
+                music.PlayDelayed(chime && chime.clip ? chime.clip.length : 0f);
+
             if (VictoryResultsHandoff.HasPending)
             {
                 ShowResults(VictoryResultsHandoff.Pending);
@@ -65,6 +70,7 @@ namespace EcoClean.Victory
                 ShowResults(previewValues);
             }
 #endif
+            else ShowResults(default(VictoryResultsData));
         }
 
         public void ShowResults(int finalScore, int cleanedCount, int totalCount, float percentage)
@@ -74,7 +80,7 @@ namespace EcoClean.Victory
 
         public void ShowResults(VictoryResultsData data)
         {
-            if (penaltyText) penaltyText.text = $"Total penalties: {data.totalPenalties} points";
+            if (penaltyText) penaltyText.text = data.totalPenalties > 0 ? $"-{data.totalPenalties} pts" : "0 pts";
             if (running != null) StopCoroutine(running);
 
             if (animateCountUp && countUpDuration > 0f && Application.isPlaying)

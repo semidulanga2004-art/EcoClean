@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 public sealed class EnvironmentTimer : MonoBehaviour
 {
-    [SerializeField, Min(1)] private int minutes = 20;
+    [SerializeField, Min(1)] private int minutes = 10;
     [SerializeField, Min(1)] private int penalty = 5;
 
     private SortingManager park;
