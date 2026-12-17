@@ -101,14 +101,12 @@ public sealed class PuzzleCentreController : MonoBehaviour
         canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 35;
-        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
+        EcoUI.Scale(canvas);
         EventSystemGuard.Ensure();
 
         Button access = MakeButton(canvasObject.transform, "Get Rewards Access", "GET REWARDS",
-            new Vector2(-300, 34), new Vector2(260, 58), new Vector2(1, 0), 21);
+            new Vector2(-36, 32), new Vector2(292, 76), new Vector2(1, 0), 24);
+        EcoDialog.Reward(access);
         access.onClick.AddListener(OpenCentre);
     }
 
@@ -121,10 +119,11 @@ public sealed class PuzzleCentreController : MonoBehaviour
             new Vector2(0, 296), new Vector2(760, 44), 26);
         MakeText(centrePanel.transform, "Puzzle Centre Instructions",
             "Select a challenge. Each retry creates a new waste-tile board.",
-            new Vector2(0, 250), new Vector2(1000, 42), 19);
+            new Vector2(0, 250), new Vector2(1000, 42), 23);
         challengeListText = MakeText(centrePanel.transform, "Puzzle Challenge Summary", string.Empty,
-            new Vector2(0, 198), new Vector2(1000, 42), 18);
+            new Vector2(0, 185), new Vector2(1020, 82), 21);
 
+        EcoDialog.Balance(starsText);
         stageButtons = new Button[level.challenges.Count];
         for (int i = 0; i < level.challenges.Count; i++)
         {
@@ -133,17 +132,17 @@ public sealed class PuzzleCentreController : MonoBehaviour
             int row = i / 2;
             Button challenge = MakeButton(centrePanel.transform, "Challenge " + (i + 1),
                 FormatChallengeButton(i),
-                new Vector2(column == 0 ? -245 : 245, 128 - row * 78), new Vector2(420, 60),
-                new Vector2(.5f, .5f), 18);
+                new Vector2(column == 0 ? -260 : 260, 89 - row * 97), new Vector2(498, 78),
+                new Vector2(.5f, .5f), 24);
             stageButtons[i] = challenge;
             challenge.onClick.AddListener(() => StartNormalChallenge(index));
         }
 
         Button clue = MakeButton(centrePanel.transform, "Buy Hidden Waste Clue", "REVEAL SEARCH AREA · 1 STAR",
-            new Vector2(0, -220), new Vector2(480, 58), new Vector2(.5f, .5f), 20);
+            new Vector2(0, -218), new Vector2(524, 72), new Vector2(.5f, .5f), 23);
         clue.onClick.AddListener(BuyClue);
         Button close = MakeButton(centrePanel.transform, "Close Puzzle Centre", "RETURN TO GAME",
-            new Vector2(0, -306), new Vector2(250, 52), new Vector2(.5f, .5f), 18);
+            new Vector2(0, -317), new Vector2(298, 66), new Vector2(.5f, .5f), 22);
         close.onClick.AddListener(CloseAll);
         centrePanel.SetActive(false);
     }
@@ -188,13 +187,14 @@ public sealed class PuzzleCentreController : MonoBehaviour
         resultTitle = MakeText(resultPanel.transform, "Waste Puzzle Result Title", string.Empty,
             new Vector2(0, 130), new Vector2(650, 70), 32);
         resultBody = MakeText(resultPanel.transform, "Waste Puzzle Result Details", string.Empty,
-            new Vector2(0, 30), new Vector2(640, 110), 20);
+            new Vector2(0, 30), new Vector2(640, 110), 25);
         resultRetryButton = MakeButton(resultPanel.transform, "Waste Puzzle Retry", "FRESH RETRY",
-            new Vector2(-140, -130), new Vector2(220, 58), new Vector2(.5f, .5f), 18);
+            new Vector2(-140, -130), new Vector2(238, 66), new Vector2(.5f, .5f), 22);
         resultRetryButton.onClick.AddListener(Retry);
         Button done = MakeButton(resultPanel.transform, "Waste Puzzle Continue", "CONTINUE",
-            new Vector2(140, -130), new Vector2(220, 58), new Vector2(.5f, .5f), 18);
+            new Vector2(140, -130), new Vector2(238, 66), new Vector2(.5f, .5f), 22);
         done.onClick.AddListener(CloseAll);
+        EcoDialog.Emblem(resultPanel.transform, 211);
         resultPanel.SetActive(false);
     }
 
@@ -399,7 +399,7 @@ public sealed class PuzzleCentreController : MonoBehaviour
         string objective = challenge.objective == PuzzleObjectiveKind.ReachScore
             ? "score " + challenge.targetCount
             : TileLabel(challenge.targetWaste) + " ×" + challenge.targetCount;
-        return (index + 1) + ". " + challenge.title + " · " + objective + " · " + best + "/3 STARS";
+        return (index + 1) + ". " + challenge.title + "\n<size=82%>" + objective + "   ·   " + best + "/3 STARS</size>";
     }
 
     private void RefreshChallengeButtons()
@@ -470,7 +470,7 @@ public sealed class PuzzleCentreController : MonoBehaviour
         rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
         rect.pivot = new Vector2(.5f, .5f);
         rect.sizeDelta = size;
-        panel.GetComponent<Image>().color = color;
+        EcoDialog.Panel(panel, color);
         return panel;
     }
 
@@ -487,7 +487,7 @@ public sealed class PuzzleCentreController : MonoBehaviour
         if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
         text.text = value;
         text.fontSize = font;
-        text.color = Color.white;
+        EcoUI.Style(text, font, EcoUI.Ink, font >= 24);
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.Normal;
         return text;
@@ -514,6 +514,7 @@ public sealed class PuzzleCentreController : MonoBehaviour
         labelRect.offsetMin = Vector2.zero;
         labelRect.offsetMax = Vector2.zero;
         text.raycastTarget = false;
+        EcoDialog.Control(button, text, font);
         return button;
     }
 

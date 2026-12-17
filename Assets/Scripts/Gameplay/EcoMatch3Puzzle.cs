@@ -42,13 +42,14 @@ public sealed class EcoMatch3Puzzle : MonoBehaviour
         GameObject overlay = new GameObject("Puzzle Panel", typeof(RectTransform), typeof(Image));
         overlay.transform.SetParent(root, false);
         panel = overlay.transform;
+        EcoUI.Scale(root.GetComponent<Canvas>());
         RectTransform rect = overlay.GetComponent<RectTransform>();
         rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
         rect.pivot = new Vector2(.5f, .5f);
         rect.sizeDelta = new Vector2(660, 770);
-        overlay.GetComponent<Image>().color = new Color(.035f, .16f, .12f, .99f);
+        EcoDialog.Panel(overlay, EcoUI.Pine);
         header = AddText(panel, "Puzzle Status", new Vector2(0, 330), new Vector2(620, 70), 25);
-        feedback = AddText(panel, "Puzzle Feedback", new Vector2(0, 270), new Vector2(600, 40), 18);
+        feedback = AddText(panel, "Puzzle Feedback", new Vector2(0, 270), new Vector2(600, 40), 22);
         for (int r = 0; r < Size; r++)
         for (int c = 0; c < Size; c++)
         {
@@ -295,10 +296,11 @@ public sealed class EcoMatch3Puzzle : MonoBehaviour
         rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
         rect.pivot = new Vector2(.5f, .5f);
         rect.anchoredPosition = new Vector2(0, -10);
-        rect.sizeDelta = new Vector2(510, 280);
-        shade.GetComponent<Image>().color = new Color(.08f, .22f, .16f, .99f);
+        rect.sizeDelta = new Vector2(560, 310);
+        EcoDialog.Panel(shade, EcoUI.Pine);
+        EcoDialog.Emblem(resultOverlay, 155);
         resultTitle = AddText(resultOverlay, "Result Title", new Vector2(0, 85), new Vector2(460, 60), 30);
-        resultBody = AddText(resultOverlay, "Result Details", new Vector2(0, 5), new Vector2(460, 90), 20);
+        resultBody = AddText(resultOverlay, "Result Details", new Vector2(0, 5), new Vector2(470, 90), 24);
         Button action = AddButton(resultOverlay, "Result Action", new Vector2(0, -90), new Vector2(250, 56), "CONTINUE");
         resultAction = action;
         resultActionLabel = action.GetComponentInChildren<TMP_Text>();
@@ -317,7 +319,7 @@ public sealed class EcoMatch3Puzzle : MonoBehaviour
         TMP_Text text = go.GetComponent<TMP_Text>();
         if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
         text.fontSize = font;
-        text.color = Color.white;
+        EcoUI.Style(text,font,EcoUI.Ink,font >= 25);
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.Normal;
         return text;
@@ -343,6 +345,7 @@ public sealed class EcoMatch3Puzzle : MonoBehaviour
         text.rectTransform.anchorMax = Vector2.one;
         text.rectTransform.offsetMin = Vector2.zero;
         text.rectTransform.offsetMax = Vector2.zero;
+        EcoDialog.Control(button, text, 20);
         return button;
     }
 }

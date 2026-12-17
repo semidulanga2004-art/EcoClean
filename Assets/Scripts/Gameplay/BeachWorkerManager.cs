@@ -172,6 +172,7 @@ public sealed class BeachWorkerManager : MonoBehaviour
         Image image=go.GetComponent<Image>();image.color=new Color(.1f,.32f,.22f,.94f);Button b=go.GetComponent<Button>();b.targetGraphic=image;
         GameObject textObj=new GameObject("Label",typeof(RectTransform),typeof(TextMeshProUGUI));textObj.transform.SetParent(go.transform,false);RectTransform tr=textObj.GetComponent<RectTransform>();tr.anchorMin=Vector2.zero;tr.anchorMax=Vector2.one;tr.offsetMin=Vector2.zero;tr.offsetMax=Vector2.zero;
         TMP_Text text=textObj.GetComponent<TMP_Text>();if(TMP_Settings.defaultFontAsset!=null)text.font=TMP_Settings.defaultFontAsset;text.text=label;text.fontSize=17;text.color=Color.white;text.alignment=TextAlignmentOptions.Center;text.raycastTarget=false;
+        EcoDialog.Control(b, text, 17);
         return b;
     }
 }

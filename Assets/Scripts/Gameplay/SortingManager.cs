@@ -495,6 +495,7 @@ public sealed class SortingManager : MonoBehaviour
         popupButton.onClick.AddListener(AdvanceArea1Popup);
         popupButtonText = CreatePopupText(buttonObject.transform, "Button Label", Vector2.zero, Vector2.zero, 23f, FontStyles.Bold, new Color(0.035f, 0.12f, 0.085f, 1f), TextAlignmentOptions.Center);
         Stretch(popupButtonText.rectTransform);
+        EcoDialog.Completion(popupCard, popupTitle, popupBody, popupButton, popupButtonText);
         popupButtonText.text = "CONTINUE";
     }
 
