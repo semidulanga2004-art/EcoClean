@@ -23,6 +23,7 @@ public class IntroductionController : MonoBehaviour
 
     private void Start()
     {
+        if (fadeGroup) EcoScreens.Introduction(fadeGroup.GetComponentInParent<Canvas>());
         if (fadeGroup != null)
         {
             fadeGroup.blocksRaycasts = false; // don't block button clicks

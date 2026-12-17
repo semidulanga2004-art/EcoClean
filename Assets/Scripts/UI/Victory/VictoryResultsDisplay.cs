@@ -53,6 +53,7 @@ namespace EcoClean.Victory
 
         private void Start()
         {
+            if (scoreText) EcoScreens.Victory(scoreText.GetComponentInParent<Canvas>());
             var chime = Resources.Load<AudioClip>("VictoryChime");
             if (chime) gameObject.AddComponent<AudioSource>().PlayOneShot(chime);
             if (!VictoryResultsHandoff.HasPending) GameRunProgress.RestorePersistentProgress();

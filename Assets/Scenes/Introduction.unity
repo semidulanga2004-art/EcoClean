@@ -590,7 +590,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: Hi, I'm Timmy! Our park is full of litter. Choose a piece of waste, then
-    click the correct bin to sort it. Help me make the park clean again!
+    press E to pick it up. Carry it to the correct bin and press E to sort it. Help me make the park clean again!
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

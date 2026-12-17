@@ -8,11 +8,18 @@ public class MainMenuController : MonoBehaviour
 
     public string gameplaySceneName = "Introduction";
 
+    [SerializeField] private GameObject timmy;
+    [SerializeField] private RuntimeAnimatorController idle;
     private AudioSource taps;
     private AudioClip tap;
 
     private void Start()
     {
+        if (gameObject.scene.name == "MainMenu" && instructionsPanel)
+        {
+            EcoScreens.Instructions(instructionsPanel);
+            gameObject.AddComponent<EcoWelcome>().Build(instructionsPanel.transform, timmy, idle);
+        }
         taps = gameObject.AddComponent<AudioSource>();
         tap = Resources.Load<AudioClip>("MenuTap");
         var music = gameObject.AddComponent<AudioSource>();
