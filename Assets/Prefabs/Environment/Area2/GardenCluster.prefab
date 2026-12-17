@@ -307,8 +307,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4257237106067177555}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 13.04, y: 1.5, z: 10}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 13.04, y: 1.6, z: 10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -373,7 +373,7 @@ TextMesh:
   m_GameObject: {fileID: 4257237106067177555}
   m_Text: COMMUNITY GARDEN
   m_OffsetZ: 0
-  m_CharacterSize: 0.09
+  m_CharacterSize: 0.055
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -414,7 +414,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 13.2, y: 1.6, z: 10}
-  m_LocalScale: {x: 0.24, y: 0.55, z: 1.25}
+  m_LocalScale: {x: 0.24, y: 0.55, z: 3.8}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1293853387686116665}
