@@ -197,7 +197,8 @@ public sealed class EcoMatch3Puzzle : MonoBehaviour
         resultOverlay.gameObject.SetActive(true);
         resultTitle.text = won ? "ZONE RESTORED!" : "OUT OF MOVES";
         resultBody.text = won
-            ? "Target reached: " + score + " points.\nYou earned 25 Eco Coins."
+            ? "Target reached: " + score + " points.\n" +
+              (manager.IsReplay ? "Replay complete. Zone reward already collected." : "You earned 25 Eco Coins.")
             : "Target: " + TargetScore + " points\nYour score: " + score + "\nRetry is free.";
         resultActionLabel.text = won ? "CONTINUE" : "FREE RETRY";
         resultAction.onClick.RemoveAllListeners();
@@ -208,7 +209,7 @@ public sealed class EcoMatch3Puzzle : MonoBehaviour
     {
         resultOverlay.gameObject.SetActive(false);
         manager.FinishPuzzle(true);
-        feedback.text = "Zone restored · 25 Eco Coins earned.";
+        feedback.text = manager.IsReplay ? "Zone replay complete." : "Zone restored · 25 Eco Coins earned.";
         panel.gameObject.SetActive(false);
     }
 

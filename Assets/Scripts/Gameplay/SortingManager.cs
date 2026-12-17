@@ -25,10 +25,27 @@ public sealed class SortingManager : MonoBehaviour
     private readonly HashSet<int> cleanedArea2 = new HashSet<int>();
     private readonly HashSet<int>[] cleanedCityZones = { new HashSet<int>(), new HashSet<int>(), new HashSet<int>() };
     private readonly int[] cityZoneTotals = new int[3];
-    private WasteItem selectedWaste;
+    private WasteItem clickSelection;
+    private WastePickupController pickup;
+    private BeachZoneManager beachZones;
+    private AudioSource effects;
+    private AudioClip gain, loss, drop;
+    internal bool CarryEnabled => pickup != null && pickup.isActiveAndEnabled;
+    internal bool HasSortingTarget => CarryEnabled && pickup.HasSortingTarget();
+    internal bool InteractionBlocked => completionUiOpen || Time.timeScale <= 0f || !player || !player.isActiveAndEnabled || player.MovementLocked;
+
+    internal bool CanCollect(WasteItem item)
+    {
+        if (cityLevel) return item.cityZone == GetActiveCityZone();
+        if (!beachLevel) return item.area == GetActiveArea() &&
+            (item.area != ParkArea.Area2 || !entranceGate || entranceGate.IsUnlocked);
+        int zone = beachZones ? beachZones.GetNextZoneToRestore() : 0;
+        return zone == item.beachZone;
+    }
     private PlayerMovement player;
     private Area2EntranceGate entranceGate;
     private int score;
+    internal int CurrentScore => score;
     private int totalArea1;
     private int totalArea2;
     private bool area1Complete;
@@ -77,19 +94,40 @@ public sealed class SortingManager : MonoBehaviour
         cityLevel = cityLevel || SceneManager.GetActiveScene().name == "City";
         player = FindFirstObjectByType<PlayerMovement>();
         entranceGate = FindFirstObjectByType<Area2EntranceGate>();
-        totalArea1 = CountWaste(ParkArea.Area1);
+        if (beachLevel) beachZones = FindFirstObjectByType<BeachZoneManager>();
+        totalArea1 = beachZones ? beachZones.TotalWaste : CountWaste(ParkArea.Area1);
+        if (beachZones && !beachZones.IsReplay)
+            score = EcoProgressSave.BeachComplete ? EcoProgressSave.BeachScore : EcoProgressSave.BeachCheckpointScore;
         totalArea2 = beachLevel || cityLevel ? 0 : CountWaste(ParkArea.Area2);
         if (cityLevel)
             foreach (WasteItem item in FindObjectsByType<WasteItem>(FindObjectsSortMode.None))
                 if (item != null && item.cityZone >= 0 && item.cityZone < cityZoneTotals.Length) cityZoneTotals[item.cityZone]++;
         UpdateScore();
         UpdateProgress();
-        if (feedbackText != null) feedbackText.text = "Select waste, then select a bin.";
+        string scene = SceneManager.GetActiveScene().name;
+        if (player && (cityLevel || beachLevel || scene == "Gameplay_Level1_Repaired" || scene == "Gameplay"))
+        {
+            effects = gameObject.AddComponent<AudioSource>();
+            gain = Resources.Load<AudioClip>("ScoreGain");
+            loss = Resources.Load<AudioClip>("ScoreLoss");
+            drop = Resources.Load<AudioClip>("BinDrop");
+            if (!beachLevel)
+            {
+                var loop = gameObject.AddComponent<AudioSource>();
+                loop.clip = Resources.Load<AudioClip>(cityLevel ? "CityAmbience" : "ParkAmbience");
+                loop.loop = true;
+                loop.volume = cityLevel ? .15f : .32f;
+                if (loop.clip) loop.Play();
+            }
+            pickup = gameObject.AddComponent<WastePickupController>();
+            pickup.Initialize(this, player, effects);
+        }
+        if (feedbackText) feedbackText.text = CarryEnabled ? "" : "Select waste, then select a bin.";
     }
 
     private void Update()
     {
-        if (cityLevel && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+        if (!CarryEnabled && cityLevel && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
             (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
         {
             Camera camera = Camera.main;
@@ -117,29 +155,39 @@ public sealed class SortingManager : MonoBehaviour
 
     public void SelectWaste(WasteItem waste)
     {
-        if (waste == null || completionUiOpen) return;
-        selectedWaste = waste;
+        if (CarryEnabled || waste == null || completionUiOpen) return;
+        clickSelection = waste;
         if (feedbackText != null) feedbackText.text = "Selected: " + waste.category;
     }
 
     public void TrySort(SortingBin bin)
     {
-        if (completionUiOpen) return;
+        if (CarryEnabled) return;
+        Sort(clickSelection, bin);
+        clickSelection = null;
+    }
+
+    internal void SortForWorker(WasteItem item, SortingBin bin)
+    {
+        if (item && item.isActiveAndEnabled && CanCollect(item)) Sort(item, bin);
+    }
+
+    internal bool Sort(WasteItem selectedWaste, SortingBin bin)
+    {
+        if (completionUiOpen) return false;
         if (bin == null || selectedWaste == null)
         {
             if (feedbackText != null) feedbackText.text = "Select a waste item first!";
-            return;
+            return false;
         }
 
         if (beachLevel)
         {
-            BeachZoneManager zones = FindFirstObjectByType<BeachZoneManager>();
-            int activeZone = zones != null ? zones.GetNextZoneToRestore() : 0;
-            if (activeZone >= 0 && (selectedWaste.beachZone != activeZone || bin.beachZone != activeZone))
+            int activeZone = beachZones ? beachZones.GetNextZoneToRestore() : 0;
+            if (selectedWaste.beachZone != activeZone || bin.beachZone != activeZone)
             {
                 if (feedbackText != null) feedbackText.text = "Finish the current Beach zone before cleaning the next one.";
-                selectedWaste = null;
-                return;
+                return false;
             }
         }
 
@@ -149,63 +197,62 @@ public sealed class SortingManager : MonoBehaviour
             if (activeZone < 0 || selectedWaste.cityZone != activeZone || bin.cityZone != activeZone)
             {
                 if (feedbackText != null) feedbackText.text = "Finish the current City sector before cleaning the next one.";
-                selectedWaste = null;
-                return;
+                return false;
             }
         }
 
         if (bin.area != selectedWaste.area)
         {
             if (feedbackText != null) feedbackText.text = "Use the sorting station in this area.";
-            selectedWaste = null;
-            return;
+            return false;
         }
 
         if (beachLevel && bin.beachZone != selectedWaste.beachZone)
         {
             if (feedbackText != null) feedbackText.text = "Use a sorting station in this zone.";
-            selectedWaste = null;
-            return;
+            return false;
         }
 
         if (cityLevel && bin.cityZone != selectedWaste.cityZone)
         {
             if (feedbackText != null) feedbackText.text = "Use a sorting station in this City sector.";
-            selectedWaste = null;
-            return;
+            return false;
         }
 
-        if (bin.acceptsCategory == selectedWaste.category)
+        bool correct = bin.acceptsCategory == selectedWaste.category;
+        if (correct)
         {
             WasteItem sortedWaste = selectedWaste;
             score += 10;
-            HashSet<int> cleaned = sortedWaste.area == ParkArea.Area2 ? cleanedArea2 : cleanedArea1;
-            cleaned.Add(sortedWaste.GetInstanceID());
-            if (beachLevel)
+            if (beachZones) beachZones.ReportSorted(sortedWaste.beachZone);
+            else
             {
-                BeachZoneManager zones = FindFirstObjectByType<BeachZoneManager>();
-                if (zones != null) zones.ReportSorted(sortedWaste.beachZone);
+                HashSet<int> cleaned = sortedWaste.area == ParkArea.Area2 ? cleanedArea2 : cleanedArea1;
+                cleaned.Add(sortedWaste.GetInstanceID());
             }
             if (cityLevel && sortedWaste.cityZone >= 0 && sortedWaste.cityZone < cleanedCityZones.Length)
                 cleanedCityZones[sortedWaste.cityZone].Add(sortedWaste.GetInstanceID());
+            sortedWaste.gameObject.SetActive(false);
             Destroy(sortedWaste.gameObject);
+            if (effects && drop) effects.PlayOneShot(drop);
+            if (effects && gain) effects.PlayOneShot(gain);
             if (feedbackText != null) feedbackText.text = "Correct! +10 points";
         }
         else
         {
             score -= 5;
+            if (effects && loss) effects.PlayOneShot(loss);
             if (feedbackText != null) feedbackText.text = "Wrong bin! -5 points";
         }
 
-        selectedWaste = null;
         UpdateScore();
         UpdateProgress();
         CheckCompletion();
+        return correct;
     }
 
     private void CheckCompletion()
     {
-        BeachZoneManager beachZones = beachLevel ? FindFirstObjectByType<BeachZoneManager>() : null;
         if (cityLevel && !area1Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1)
         {
             area1Complete = true;
@@ -214,14 +261,15 @@ public sealed class SortingManager : MonoBehaviour
             ShowFinalCompletion("CITY CLEANED!", "Great work! The City is clean.", "Victory");
             return;
         }
-        if (beachLevel && !area2Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1 && beachZones != null && beachZones.AllRestored)
+        if (beachLevel && !area2Complete && totalArea1 > 0 && beachZones != null && beachZones.TotalSorted >= totalArea1 && beachZones.AllRestored)
         {
             area2Complete = true;
-            GameRunProgress.CompleteBeach(score, cleanedArea1.Count, totalArea1);
+            GameRunProgress.CompleteBeach(score, beachZones.TotalSorted, totalArea1);
             if (feedbackText != null) feedbackText.text = "Beach cleaned! Final results are ready.";
             ShowFinalCompletion("BEACH CLEANED!", "Wonderful work! The whole coastline is clean.", "Victory");
             return;
         }
+        if (beachLevel || cityLevel) return;
         if (!area1Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1)
         {
             area1Complete = true;
@@ -546,21 +594,23 @@ public sealed class SortingManager : MonoBehaviour
     private void UpdateProgress()
     {
         if (progressText == null && progressFill == null) return;
-        ParkArea active = GetActiveArea();
-        int cleaned = active == ParkArea.Area2 ? cleanedArea2.Count : cleanedArea1.Count;
+        ParkArea active = beachLevel || cityLevel ? ParkArea.Area1 : GetActiveArea();
+        int cleaned = beachZones ? beachZones.TotalSorted : active == ParkArea.Area2 ? cleanedArea2.Count : cleanedArea1.Count;
         int total = beachLevel ? totalArea1 : active == ParkArea.Area2 ? totalArea2 : totalArea1;
         int percentage = total > 0 ? Mathf.RoundToInt(cleaned * 100f / total) : 0;
         if (progressText != null)
         {
             if (beachLevel)
             {
-                BeachZoneManager zones = FindFirstObjectByType<BeachZoneManager>();
+                BeachZoneManager zones = beachZones;
                 int zone = zones != null && player != null ? zones.GetZoneAtPosition(player.transform.position) : 0;
                 string zoneName = BeachLevelBootstrap.ZoneNames[Mathf.Clamp(zone, 0, BeachLevelBootstrap.ZoneCount - 1)];
                 int zoneCleaned = zones != null ? zones.GetSorted(zone) : 0;
                 int zoneTotal = zones != null ? zones.GetTotal(zone) : 0;
-                progressText.text = "ZONE " + (zone + 1) + "/3 · " + zoneName + " " + zoneCleaned + "/" + zoneTotal +
-                    "   |   BEACH CLEANED " + cleaned + "/" + total + " (" + percentage + "%)";
+                string zoneStatus = "ZONE " + (zone + 1) + "/3 · " + zoneName + " " + zoneCleaned + "/" + zoneTotal;
+                progressText.text = zones && zones.IsReplay
+                    ? "BEACH RESTORED " + total + "/" + total + "\nREPLAY · " + zoneStatus + "   |   " + cleaned + " of " + total + " (" + percentage + "%)"
+                    : zoneStatus + "   |   BEACH CLEANED " + cleaned + "/" + total + " (" + percentage + "%)";
             }
             else if (cityLevel)
             {

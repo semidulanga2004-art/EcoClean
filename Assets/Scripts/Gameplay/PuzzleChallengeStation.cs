@@ -24,7 +24,11 @@ public sealed class PuzzleChallengeStation : MonoBehaviour
     {
         if (player == null) player = FindFirstObjectByType<PlayerMovement>();
         if (puzzleCentre == null) puzzleCentre = FindFirstObjectByType<PuzzleCentreController>();
-        bool nearby = player != null && Vector3.Distance(player.transform.position, transform.position) <= 3.5f;
+        float distance = player ? Vector3.Distance(player.transform.position, transform.position) : float.MaxValue;
+        // Keep E available for litter along the edge of a helper station.
+        bool nearby = distance <= 3.5f && (distance <= 1.2f || !SortingManager.Instance ||
+            !SortingManager.Instance.HasSortingTarget);
+        if (nearby) WastePickupController.ReserveInteraction();
         if (nearby != shownNearby && label != null)
         {
             label.text = nearby ? "HELPER CHALLENGE\nPRESS E" : "HELPER\nCHALLENGE";

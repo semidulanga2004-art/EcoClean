@@ -16,11 +16,31 @@ public sealed class BeachZoneManager : MonoBehaviour
     private PlayerMovement player;
     private TMP_Text dayPhaseText;
     private int activeZone = -1;
-    public bool AllRestored { get; private set; }
+    private readonly bool[] restored = new bool[ZoneCount];
+    public bool IsReplay { get; private set; }
+    public bool AllRestored => GetNextZoneToRestore() < 0;
+    public int TotalWaste { get; private set; }
+    public int TotalSorted { get; private set; }
+
+    public void Initialize(bool replay)
+    {
+        IsReplay = replay;
+        for (int i = 0; i < ZoneCount; i++)
+            restored[i] = !replay && (EcoProgressSave.BeachComplete || EcoProgressSave.IsZoneRestored(i));
+    }
+
+    public bool IsRestored(int zone) => restored[zone];
 
     public void RegisterWaste(int zone)
     {
-        if (zone >= 0 && zone < ZoneCount) totals[zone]++;
+        if (zone < 0 || zone >= ZoneCount) return;
+        totals[zone]++;
+        TotalWaste++;
+        if (restored[zone])
+        {
+            sorted[zone]++;
+            TotalSorted++;
+        }
     }
 
     public void BuildZones()
@@ -43,7 +63,7 @@ public sealed class BeachZoneManager : MonoBehaviour
             label.transform.localRotation = Quaternion.identity;
             label.transform.localScale = Vector3.one * 0.1f;
             TextMesh text = label.GetComponent<TextMesh>();
-            text.text = names[i] + "  0 / " + totals[i];
+            text.text = names[i] + "  " + sorted[i] + " / " + totals[i];
             text.fontSize = 40;
             text.anchor = TextAnchor.MiddleCenter;
             text.color = Color.white;
@@ -59,24 +79,17 @@ public sealed class BeachZoneManager : MonoBehaviour
             stationScript.zoneIndex = i;
             stations[i] = station;
             markers[i] = station.GetComponent<Renderer>();
-            bool restored = EcoProgressSave.IsZoneRestored(i);
-            station.SetActive(totals[i] > 0 && (i == 0 || EcoProgressSave.IsZoneRestored(i - 1)) && !restored);
-            if (restored)
-            {
-                sorted[i] = totals[i];
-                markers[i].material.color = new Color(0.28f, 0.8f, 0.38f);
-            }
+            station.SetActive(totals[i] > 0 && i == GetNextZoneToRestore());
         }
 
-        AllRestored = true;
-        for (int i = 0; i < ZoneCount; i++) AllRestored &= EcoProgressSave.IsZoneRestored(i);
         CreatePuzzleUi();
     }
 
     public void ReportSorted(int zone)
     {
-        if (zone < 0 || zone >= ZoneCount || EcoProgressSave.IsZoneRestored(zone)) return;
-        sorted[zone] = Mathf.Min(totals[zone], sorted[zone] + 1);
+        if (zone < 0 || zone >= ZoneCount || zone != GetNextZoneToRestore() || sorted[zone] >= totals[zone]) return;
+        sorted[zone]++;
+        TotalSorted++;
         if (labels[zone] != null) labels[zone].text = BeachLevelBootstrap.ZoneNames[zone] + "  " + sorted[zone] + " / " + totals[zone];
         if (sorted[zone] >= totals[zone])
         {
@@ -104,13 +117,13 @@ public sealed class BeachZoneManager : MonoBehaviour
     public int GetNextZoneToRestore()
     {
         for (int zone = 0; zone < ZoneCount; zone++)
-            if (!EcoProgressSave.IsZoneRestored(zone)) return zone;
+            if (!restored[zone]) return zone;
         return -1;
     }
 
     public void OpenPuzzle(int zone)
     {
-        if (zone < 0 || zone >= ZoneCount || sorted[zone] < totals[zone] || EcoProgressSave.IsZoneRestored(zone)) return;
+        if (zone < 0 || zone >= ZoneCount || sorted[zone] < totals[zone] || zone != GetNextZoneToRestore()) return;
         activeZone = zone;
         if (player != null) player.SetMovementLocked(true);
         puzzle.Show(zone);
@@ -136,17 +149,14 @@ public sealed class BeachZoneManager : MonoBehaviour
     {
         if (!won || activeZone < 0) return;
         int completed = activeZone;
-        if (EcoProgressSave.CompleteZone(completed))
-        {
-            sorted[completed] = totals[completed];
-            if (markers[completed] != null) markers[completed].material.color = new Color(0.28f, 0.8f, 0.38f);
-        }
+        restored[completed] = true;
+        if (!IsReplay) EcoProgressSave.CompleteZone(completed, SortingManager.Instance.CurrentScore);
+        if (markers[completed] != null) markers[completed].material.color = new Color(0.28f, 0.8f, 0.38f);
+        labels[completed].text = BeachLevelBootstrap.ZoneNames[completed] + "  " + sorted[completed] + " / " + totals[completed];
         activeZone = -1;
-        AllRestored = true;
-        for (int i = 0; i < ZoneCount; i++) AllRestored &= EcoProgressSave.IsZoneRestored(i);
         RefreshDayPhase();
-        int next = completed + 1;
-        if (next < ZoneCount && stations[next] != null && totals[next] > 0) stations[next].SetActive(true);
+        int next = GetNextZoneToRestore();
+        if (next >= 0 && stations[next] != null && totals[next] > 0) stations[next].SetActive(true);
         if (player != null) player.SetMovementLocked(false);
         if (SortingManager.Instance != null) SortingManager.Instance.CheckBeachCompletionAfterRestoration();
     }
@@ -160,7 +170,7 @@ public sealed class BeachZoneManager : MonoBehaviour
     {
         if (dayPhaseText == null) return;
         int day = 1;
-        for (int i = 0; i < ZoneCount; i++) if (EcoProgressSave.IsZoneRestored(i)) day++;
+        for (int i = 0; i < ZoneCount; i++) if (restored[i]) day++;
         day = Mathf.Min(day, 4);
         string[] phases = { "SHORELINE RESTORATION", "PICNIC COVE RESTORATION", "FISHING PIER RESTORATION", "FINAL BEACH SWEEP" };
         dayPhaseText.text = "DAY " + day + " / 4  ·  " + phases[day - 1];

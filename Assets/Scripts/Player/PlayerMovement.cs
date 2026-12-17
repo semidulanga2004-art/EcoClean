@@ -58,6 +58,7 @@ public sealed class PlayerMovement : MonoBehaviour
     private bool warnedAboutCamera;
     private bool warnedAboutAnimator;
     private bool movementLocked;
+    public bool MovementLocked => movementLocked;
 
     private bool touchingClimbable;
     private Vector3 climbableNormal;

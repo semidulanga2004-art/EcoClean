@@ -13,6 +13,7 @@ public static class EcoProgressSave
     private const string ParkScoreKey = "EcoClean.ParkScore";
     private const string ParkCleanedKey = "EcoClean.ParkCleaned";
     private const string ParkTotalKey = "EcoClean.ParkTotal";
+    private const string BeachCheckpointScoreKey = "EcoClean.BeachCheckpointScore";
     private const string BeachScoreKey = "EcoClean.BeachScore";
     private const string BeachCleanedKey = "EcoClean.BeachCleaned";
     private const string BeachTotalKey = "EcoClean.BeachTotal";
@@ -23,7 +24,18 @@ public static class EcoProgressSave
     public static bool ParkComplete => PlayerPrefs.GetInt(ParkCompleteKey, 0) != 0;
     public static bool BeachUnlocked => ParkComplete || PlayerPrefs.GetInt(ParkUnlockedKey, 0) != 0;
     public static bool BeachComplete => PlayerPrefs.GetInt(BeachCompleteKey, 0) != 0;
-    public static bool CityUnlocked => BeachComplete;
+    // Older versions cleared level results on navigation but kept zone achievements.
+    public static bool BeachRestored => BeachComplete || AllBeachZonesRestored;
+    public static bool CityUnlocked => CityComplete || BeachRestored;
+    private static bool AllBeachZonesRestored
+    {
+        get
+        {
+            for (int zone = 0; zone < BeachLevelBootstrap.ZoneCount; zone++)
+                if (!IsZoneRestored(zone)) return false;
+            return true;
+        }
+    }
     public static bool CityComplete => PlayerPrefs.GetInt(CityCompleteKey, 0) != 0;
     public static int ParkScore => PlayerPrefs.GetInt(ParkScoreKey, 0);
     public static int ParkCleaned => PlayerPrefs.GetInt(ParkCleanedKey, 0);
@@ -135,11 +147,12 @@ public static class EcoProgressSave
         PlayerPrefs.Save();
     }
 
-    public static bool CompleteZone(int zoneIndex)
+    public static bool CompleteZone(int zoneIndex, int score)
     {
         string key = "EcoClean.BeachZone." + zoneIndex + ".Restored";
         if (PlayerPrefs.GetInt(key, 0) != 0) return false;
         PlayerPrefs.SetInt(key, 1);
+        PlayerPrefs.SetInt(BeachCheckpointScoreKey, score);
         AwardCoins(25);
         PlayerPrefs.Save();
         return true;
@@ -193,22 +206,8 @@ public static class EcoProgressSave
         PlayerPrefs.Save();
     }
 
-    public static void ResetRunResults()
-    {
-        PlayerPrefs.SetInt(ParkCompleteKey, 0);
-        PlayerPrefs.SetInt(BeachCompleteKey, 0);
-        PlayerPrefs.SetInt(ParkScoreKey, 0);
-        PlayerPrefs.SetInt(ParkCleanedKey, 0);
-        PlayerPrefs.SetInt(ParkTotalKey, 0);
-        PlayerPrefs.SetInt(BeachScoreKey, 0);
-        PlayerPrefs.SetInt(BeachCleanedKey, 0);
-        PlayerPrefs.SetInt(BeachTotalKey, 0);
-        PlayerPrefs.SetInt(CityCompleteKey, 0);
-        PlayerPrefs.SetInt(CityScoreKey, 0);
-        PlayerPrefs.SetInt(CityCleanedKey, 0);
-        PlayerPrefs.SetInt(CityTotalKey, 0);
-        PlayerPrefs.Save();
-    }
+    // Older partial saves have zone flags but no score. Never invent points or penalties.
+    public static int BeachCheckpointScore => PlayerPrefs.GetInt(BeachCheckpointScoreKey, 0);
 
     private static void AwardCoins(int amount)
     {

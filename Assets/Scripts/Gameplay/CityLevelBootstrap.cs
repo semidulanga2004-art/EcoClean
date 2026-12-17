@@ -10,7 +10,8 @@ public sealed class CityLevelBootstrap : MonoBehaviour
     private readonly System.Collections.Generic.List<GameObject> runtimeObjects = new System.Collections.Generic.List<GameObject>();
     private readonly System.Collections.Generic.List<Material> runtimeMaterials = new System.Collections.Generic.List<Material>();
     private Transform player;
-    private Vector3 forward;
+    private static Vector3 startPosition;
+    private static Vector3 forward;
     private Vector3 right;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -37,6 +38,7 @@ public sealed class CityLevelBootstrap : MonoBehaviour
             return;
         }
         player = controller.transform;
+        startPosition = player.position;
         forward = Vector3.ProjectOnPlane(player.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
         right = Vector3.Cross(Vector3.up, forward).normalized;
@@ -65,11 +67,8 @@ public sealed class CityLevelBootstrap : MonoBehaviour
 
     public static int GetZoneAtPosition(Vector3 position)
     {
-        PlayerMovement controller = FindFirstObjectByType<PlayerMovement>();
-        if (controller == null) return 0;
-        Vector3 direction = Vector3.ProjectOnPlane(controller.transform.forward, Vector3.up).normalized;
-        float progress = Vector3.Dot(position - controller.transform.position, direction);
-        return Mathf.Clamp(Mathf.FloorToInt((progress + 5f) / 15f), 0, 2);
+        float progress = Vector3.Dot(position - startPosition, forward);
+        return Mathf.Clamp(Mathf.RoundToInt((progress - 5f) / 15f), 0, 2);
     }
 
     private void CreateBin(int category, int zone, Vector3 position, Material material)

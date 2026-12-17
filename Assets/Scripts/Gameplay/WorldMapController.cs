@@ -130,7 +130,8 @@ public sealed class WorldMapController : MonoBehaviour
         if (parkButtonLabel != null) parkButtonLabel.text = EcoProgressSave.ParkComplete ? "REPLAY PARK" : "PARK · AREA 1 + 2";
         if (beachButton != null) beachButton.interactable = beachUnlocked;
         if (beachButton != null && beachButton.GetComponentInChildren<TMP_Text>() != null)
-            beachButton.GetComponentInChildren<TMP_Text>().text = beachUnlocked ? "BEACH · 3 ZONES" : "BEACH · LOCKED";
+            beachButton.GetComponentInChildren<TMP_Text>().text = !beachUnlocked ? "BEACH · LOCKED" :
+                EcoProgressSave.BeachRestored ? "REPLAY BEACH" : "BEACH · 3 ZONES";
         if (cityButton != null)
         {
             cityButton.interactable = EcoProgressSave.CityUnlocked;
@@ -139,7 +140,7 @@ public sealed class WorldMapController : MonoBehaviour
         }
         if (statusText != null)
         {
-            string completion = EcoProgressSave.CityComplete ? "City restored! All levels complete." : EcoProgressSave.BeachComplete ? "Beach complete · City unlocked" :
+            string completion = EcoProgressSave.CityComplete ? "City restored! All levels complete." : EcoProgressSave.CityUnlocked ? "Beach complete · City unlocked" :
                 beachUnlocked ? "Park complete · Beach unlocked" : "Clean the Park to unlock the Beach";
             statusText.text = completion + "\nCleaners recruited: " + EcoProgressSave.RecruitedWorkers;
         }
@@ -149,7 +150,7 @@ public sealed class WorldMapController : MonoBehaviour
 
     private void EnterPark()
     {
-        GameRunProgress.Reset();
+        GameRunProgress.RestorePersistentProgress();
         SceneManager.LoadScene("Gameplay_Level1_Repaired");
     }
 
@@ -161,7 +162,7 @@ public sealed class WorldMapController : MonoBehaviour
             return;
         }
         GameRunProgress.RestorePersistentProgress();
-        SceneManager.LoadScene("Beach");
+        BeachLevelBootstrap.LoadFromMap();
     }
 
     private void EnterCity()

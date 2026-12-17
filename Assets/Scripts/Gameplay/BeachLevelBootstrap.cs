@@ -17,6 +17,15 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
 
     public static readonly string[] ZoneNames = { "SHORELINE", "PIER & WATER EDGE", "KOTTU KADE" };
 
+    // Only an explicit map replay starts a fresh challenge over a completed save.
+    private static bool replayRequested;
+
+    public static void LoadFromMap()
+    {
+        replayRequested = EcoProgressSave.BeachRestored;
+        UnityEngine.SceneManagement.SceneManager.LoadScene("Beach");
+    }
+
     private void Awake()
     {
         Cursor.lockState = CursorLockMode.None;
@@ -26,7 +35,10 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         organicMaterial = MakeMaterial(new Color(0.35f, 0.68f, 0.34f));
         bananaMaterial = MakeMaterial(new Color(0.91f, 0.69f, 0.13f));
         zoneManager = gameObject.AddComponent<BeachZoneManager>();
+        zoneManager.Initialize(replayRequested);
+        replayRequested = false;
         CreateBins();
+        Physics.SyncTransforms();
         CreateLitter();
         CreateHud();
         gameObject.AddComponent<BeachWorkerManager>();
@@ -99,6 +111,8 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         {
             for (int i = 0; i < WastePerZone; i++)
             {
+                zoneManager.RegisterWaste(zone);
+                if (zoneManager.IsRestored(zone)) continue;
                 int variant = (i + zone * 5) % names.Length;
                 WasteCategory category = categories[variant];
                 PrimitiveType shape = variant == 6 || variant == 10 ? PrimitiveType.Cylinder :
@@ -107,8 +121,7 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
                 GameObject item = GameObject.CreatePrimitive(shape);
                 item.name = names[variant];
                 Vector3 offset = GetWasteOffset(zone, i);
-                Vector3 groundedPosition = centers[zone] + offset;
-                groundedPosition.y = GetGroundHeight(groundedPosition) + 0.035f;
+                Vector3 groundedPosition = FindClearPosition(centers[zone], offset);
                 item.transform.position = groundedPosition;
                 item.transform.localScale = GetWasteScale(variant);
                 item.GetComponent<Renderer>().sharedMaterial = GetWasteMaterial(variant, category);
@@ -118,7 +131,6 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
                 waste.category = category;
                 waste.area = ParkArea.Area1;
                 waste.beachZone = zone;
-                zoneManager.RegisterWaste(zone);
                 spawned.Add(item);
             }
         }
@@ -134,6 +146,30 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         // Keep the pier-side trail on the accessible shore beside the pier.
         if (zone == 1) z -= 1.4f;
         return new Vector3(x, 0f, z);
+    }
+
+    // Litter beneath furniture or inside a restoration station cannot be reached by E.
+    private Vector3 FindClearPosition(Vector3 center, Vector3 offset)
+    {
+        Vector3 intended = center + offset;
+        Vector3 station = center + Vector3.forward * 2f;
+        for (int ring = 0; ring <= 5; ring++)
+        {
+            int samples = Mathf.Max(1, ring * 8);
+            for (int i = 0; i < samples; i++)
+            {
+                Vector3 point = intended + Quaternion.Euler(0, 360f * i / samples, 0) * Vector3.forward * (.6f * ring);
+                if ((point - station).sqrMagnitude < 1.1f) continue;
+                point.y = GetGroundHeight(point) + .035f;
+                if (Physics.CheckCapsule(point + Vector3.up * .26f, point + Vector3.up * 1.2f,
+                    .23f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                if (spawned.Exists(obj => (obj.transform.position - point).sqrMagnitude < .49f)) continue;
+                return point;
+            }
+        }
+        intended.y = GetGroundHeight(intended) + .035f;
+        Debug.LogWarning("No clear Beach pickup position near " + intended, this);
+        return intended;
     }
 
     private static Vector3 GetWasteScale(int variant)
@@ -205,9 +241,8 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         PlayerMovement player = FindFirstObjectByType<PlayerMovement>();
         if (player != null)
         {
-            // Start inside the active Shoreline area so the first visible litter
-            // and sorting stations match the zone progression gate.
-            Vector3 spawn = GetZoneCenters()[0] + new Vector3(0f, 0f, -5f);
+            int zone = Mathf.Max(0, zoneManager.GetNextZoneToRestore());
+            Vector3 spawn = GetZoneCenters()[zone] + new Vector3(0f, 0f, -5f);
             spawn.y = GetGroundHeight(spawn) + 0.04f;
             player.transform.position = spawn;
         }

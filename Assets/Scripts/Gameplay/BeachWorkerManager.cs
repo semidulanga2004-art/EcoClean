@@ -13,6 +13,7 @@ public sealed class BeachWorkerManager : MonoBehaviour
         public Transform body;
         public int zone;
         public WasteItem target;
+        public bool goingToBin;
     }
 
     private readonly List<Worker> workers = new List<Worker>();
@@ -36,19 +37,26 @@ public sealed class BeachWorkerManager : MonoBehaviour
         for (int i = 0; i < workers.Count; i++)
         {
             Worker worker = workers[i];
+            if (worker.target != null && !worker.target.isActiveAndEnabled)
+            {
+                claimedWasteIds.Remove(worker.target.GetInstanceID());
+                worker.target = null;
+            }
             if (worker.target == null)
             {
+                worker.goingToBin = false;
                 worker.target = FindWaste(worker.zone, worker.body.position, claimedWasteIds);
                 if (worker.target != null) claimedWasteIds.Add(worker.target.GetInstanceID());
             }
             if (worker.target == null) continue;
             Vector3 wastePosition = worker.target.transform.position;
             wastePosition.y = worker.body.position.y;
-            if (Vector3.Distance(worker.body.position, wastePosition) > 1.15f)
+            if (!worker.goingToBin && Vector3.Distance(worker.body.position, wastePosition) > 1.15f)
             {
                 worker.body.position = Vector3.MoveTowards(worker.body.position, wastePosition, 2.4f * Time.deltaTime);
                 continue;
             }
+            worker.goingToBin = true;
             SortingBin bin = FindBin(worker.zone, worker.target.category);
             if (bin == null) continue;
             Vector3 binPosition = bin.transform.position;
@@ -62,8 +70,7 @@ public sealed class BeachWorkerManager : MonoBehaviour
             int collectedId = worker.target.GetInstanceID();
             if (sorter != null)
             {
-                sorter.SelectWaste(worker.target);
-                sorter.TrySort(bin);
+                sorter.SortForWorker(worker.target, bin);
             }
             claimedWasteIds.Remove(collectedId);
             worker.target = null;
@@ -88,7 +95,7 @@ public sealed class BeachWorkerManager : MonoBehaviour
         float distance = float.MaxValue;
         foreach (WasteItem item in FindObjectsByType<WasteItem>(FindObjectsSortMode.None))
         {
-            if (item == null || item.beachZone != zone) continue;
+            if (item == null || !item.isActiveAndEnabled || item.beachZone != zone) continue;
             if (claimed.Contains(item.GetInstanceID())) continue;
             float d = (item.transform.position - from).sqrMagnitude;
             if (d < distance) { best = item; distance = d; }

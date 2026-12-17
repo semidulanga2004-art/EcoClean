@@ -50,6 +50,7 @@ public sealed class HiddenWasteCollectible : MonoBehaviour
         bool clueShown = EcoProgressSave.HasHiddenWasteClue(levelId);
         bool close = clueShown && player != null && Vector3.Distance(player.transform.position, transform.position) <= 2f &&
             (puzzleCentre == null || !puzzleCentre.IsModalOpen);
+        if (close) WastePickupController.ReserveInteraction();
         if (searchArea != null) searchArea.enabled = clueShown;
         SetWasteVisible(clueShown && close);
         if (prompt != null)
