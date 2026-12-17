@@ -8,11 +8,22 @@ public class MainMenuController : MonoBehaviour
     public GameObject instructionsPanel;
     [SerializeField] private GameObject[] menuItems = new GameObject[0];
 
-    public string gameplaySceneName = "Gameplay";
+    public string gameplaySceneName = "Introduction";
 
     [SerializeField] private AudioClip menuMusic;
     [SerializeField] private AudioClip buttonSound;
     private AudioSource taps;
+    [SerializeField] private GameObject timmy;
+    [SerializeField] private RuntimeAnimatorController idle;
+    private void Start()
+    {
+        if (gameObject.scene.name == "MainMenu" && instructionsPanel)
+        {
+            EcoScreens.Instructions(instructionsPanel);
+            gameObject.AddComponent<EcoWelcome>().Build(instructionsPanel.transform, timmy, idle);
+        }
+    }
+
     private bool leaving;
 
     private void OnEnable()
@@ -83,6 +94,7 @@ public class MainMenuController : MonoBehaviour
         leaving = false;
         if (!quit)
         {
+            GameRunProgress.Reset();
             SceneManager.LoadScene(gameplaySceneName);
             yield break;
         }

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4a9b8a824a446fa8a518c884371ff28, type: 3}
+  m_Name: NatureCollection
+  m_EditorClassIdentifier:
+  timmy: {fileID: 919132149155446097, guid: 6a3c696313057da40ab5f5a459f37c05, type: 3}
+  controller: {fileID: 9100000, guid: aa21b69920569804dbfd5a90c4295127, type: 2}
+  team:
+  - model: {fileID: 1356492005048750107, guid: 68277ec7b9139764f821f9884b734dbd, type: 3}
+    cost: 20
+  - model: {fileID: 8882623799172952370, guid: 44ff71ef2e5621a4e974456d32de64cd, type: 3}
+    cost: 30
+  - model: {fileID: 2768109020138290879, guid: 543145a78b9ca79459b925fad0e5b5df, type: 3}
+    cost: 40
