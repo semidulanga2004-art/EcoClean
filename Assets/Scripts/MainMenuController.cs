@@ -8,24 +8,47 @@ public class MainMenuController : MonoBehaviour
 
     public string gameplaySceneName = "Introduction";
 
+    private AudioSource taps;
+    private AudioClip tap;
+
+    private void Start()
+    {
+        taps = gameObject.AddComponent<AudioSource>();
+        tap = Resources.Load<AudioClip>("MenuTap");
+        var music = gameObject.AddComponent<AudioSource>();
+        music.clip = Resources.Load<AudioClip>("MenuMeadow");
+        music.loop = true;
+        music.volume = .35f;
+        if (music.clip) music.Play();
+    }
+
+    private void PlayTap()
+    {
+        if (taps && tap) taps.PlayOneShot(tap, .7f);
+    }
+
     public void ShowInstructions()
     {
+        PlayTap();
         instructionsPanel.SetActive(true);
     }
 
     public void HideInstructions()
     {
+        PlayTap();
         instructionsPanel.SetActive(false);
     }
 
     public void PlayGame()
     {
+        PlayTap();
         GameRunProgress.Reset();
         SceneManager.LoadScene(gameplaySceneName);
     }
 
     public void ExitGame()
     {
+        PlayTap();
         Debug.Log("Exit button clicked!");
         Application.Quit();
     }

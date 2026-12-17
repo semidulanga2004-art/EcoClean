@@ -1,6 +1,6 @@
 using EcoClean.Victory;
 
-/// <summary>Session results carried from the park through the beach to Victory.</summary>
+/// <summary>Session results and the latest completed levels saved for Victory.</summary>
 public static class GameRunProgress
 {
     public static int ParkScore { get; private set; }
@@ -18,7 +18,7 @@ public static class GameRunProgress
 
     public static void Reset()
     {
-        EcoProgressSave.ResetRunResults();
+        // A new attempt clears the session, never the last completed levels or unlocks.
         ParkScore = BeachScore = ParkCleaned = ParkTotal = BeachCleaned = BeachTotal = 0;
         CityScore = CityCleaned = CityTotal = 0;
         ParkComplete = false;
@@ -37,13 +37,17 @@ public static class GameRunProgress
         CityCleaned = EcoProgressSave.CityCleaned;
         CityTotal = EcoProgressSave.CityTotal;
         ParkComplete = EcoProgressSave.ParkComplete;
-        if (EcoProgressSave.BeachComplete && ParkTotal + BeachTotal > 0)
-        {
-            int cleaned = ParkCleaned + BeachCleaned;
-            int total = ParkTotal + BeachTotal;
-            VictoryResultsHandoff.SetFinal(ParkScore, BeachScore, ParkScore + BeachScore,
-                cleaned, total, cleaned * 100f / total);
-        }
+        VictoryResultsHandoff.Clear();
+        int cleaned = ParkCleaned + BeachCleaned + CityCleaned;
+        int total = ParkTotal + BeachTotal + CityTotal;
+        if (total == 0 || (BeachTotal == 0 && CityTotal == 0)) return;
+
+        int score = ParkScore + BeachScore + CityScore;
+        float percentage = cleaned * 100f / total;
+        if (CityTotal > 0)
+            VictoryResultsHandoff.Set(score, cleaned, total, percentage);
+        else
+            VictoryResultsHandoff.SetFinal(ParkScore, BeachScore, score, cleaned, total, percentage);
     }
 
     public static int CompletePark(int score, int cleaned, int total)
@@ -59,25 +63,13 @@ public static class GameRunProgress
 
     public static void CompleteBeach(int score, int cleaned, int total)
     {
-        BeachScore = score;
-        BeachCleaned = cleaned;
-        BeachTotal = total;
         EcoProgressSave.CompleteBeach(score, cleaned, total);
-        int allCleaned = ParkCleaned + BeachCleaned;
-        int allTotal = ParkTotal + BeachTotal;
-        VictoryResultsHandoff.SetFinal(ParkScore, BeachScore, ParkScore + BeachScore,
-            allCleaned, allTotal, allTotal > 0 ? allCleaned * 100f / allTotal : 0f);
+        RestorePersistentProgress();
     }
 
     public static void CompleteCity(int score, int cleaned, int total)
     {
-        CityScore = score;
-        CityCleaned = cleaned;
-        CityTotal = total;
         EcoProgressSave.CompleteCity(score, cleaned, total);
-        int allCleaned = ParkCleaned + BeachCleaned + CityCleaned;
-        int allTotal = ParkTotal + BeachTotal + CityTotal;
-        VictoryResultsHandoff.Set(score, allCleaned, allTotal,
-            allTotal > 0 ? allCleaned * 100f / allTotal : 0f);
+        RestorePersistentProgress();
     }
 }
