@@ -9,7 +9,7 @@ public sealed class EnvironmentTimer : MonoBehaviour
 
     private SortingManager park;
     private double remaining;
-    private int beachScore;
+    private SortingManager sorting;
     private int chargedMinutes;
     private bool overtime;
     private AudioSource warning;
@@ -71,7 +71,8 @@ public sealed class EnvironmentTimer : MonoBehaviour
 
     private void LateUpdate()
     {
-        bool paused = park && park.ClockPaused;
+        if (!sorting) sorting = SortingManager.Instance;
+        bool paused = !sorting || sorting.ClockPaused;
         if (panel.gameObject.activeSelf == paused) panel.gameObject.SetActive(!paused);
         if (paused) return;
         float width = canvasRect.rect.width;
@@ -107,18 +108,10 @@ public sealed class EnvironmentTimer : MonoBehaviour
             {
                 int cost = (completed - chargedMinutes) * penalty;
                 chargedMinutes = completed;
-                if (park) park.ApplyTimePenalty(cost);
-                else beachScore = Mathf.Max(0, beachScore - cost);
+                sorting.ApplyTimePenalty(cost);
                 warning.Play();
             }
         }
-        Refresh();
-    }
-
-    public void AwardBeachPickup()
-    {
-        beachScore += 10;
-        lastSecond = int.MinValue;
         Refresh();
     }
 
@@ -133,7 +126,6 @@ public sealed class EnvironmentTimer : MonoBehaviour
             fill.rectTransform.anchorMax = new Vector2(1f - extra % 60 / 60f, 1);
             string status = extra < 3 ? "TIME'S UP" : $"OT +{extra/60:00}:{extra%60:00}";
             label.text = $"{status}   -{penalty} / MIN";
-            if (!park) label.text += $"   SCORE  {beachScore}";
             return;
         }
         fill.rectTransform.anchorMax = new Vector2(seconds/(60f*minutes),1);
@@ -142,6 +134,5 @@ public sealed class EnvironmentTimer : MonoBehaviour
         string clock = string.Format("{0:00}:{1:00}",seconds/60,seconds%60);
         string tint = seconds <= 60 ? "#FF9678" : "#FFD456";
         label.text = $"{area}   <color={tint}>{clock}</color>";
-        if (!park) label.text += $"    SCORE  {beachScore}";
     }
 }

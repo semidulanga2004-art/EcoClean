@@ -14,6 +14,12 @@ namespace EcoClean.Victory
 
         [SerializeField] private AudioSource buttonSound;
 
+        private void Navigate()
+        {
+            if (sceneName == "Gameplay" || sceneName == "Gameplay_Level1_Repaired") GameRunProgress.Reset();
+            SceneManager.LoadScene(sceneName);
+        }
+
         public void Load()
         {
             if (string.IsNullOrEmpty(sceneName))
@@ -27,13 +33,13 @@ namespace EcoClean.Victory
                 buttonSound.Play();
                 StartCoroutine(LoadAfterTap());
             }
-            else SceneManager.LoadScene(sceneName);
+            else Navigate();
         }
 
         private System.Collections.IEnumerator LoadAfterTap()
         {
             yield return new WaitForSecondsRealtime(Mathf.Min(.16f, buttonSound.clip.length));
-            SceneManager.LoadScene(sceneName);
+            Navigate();
         }
     }
 }

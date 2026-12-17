@@ -1,12 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
-using EcoClean.Victory;
+using UnityEngine.Video;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
-using UnityEngine.Video;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -24,11 +23,29 @@ public sealed class SortingManager : MonoBehaviour
 
     private readonly HashSet<int> cleanedArea1 = new HashSet<int>();
     private readonly HashSet<int> cleanedArea2 = new HashSet<int>();
-    private WasteItem selectedWaste;
+    private readonly HashSet<int>[] cleanedCityZones = { new HashSet<int>(), new HashSet<int>(), new HashSet<int>() };
+    private readonly int[] cityZoneTotals = new int[3];
+    private WasteItem clickSelection;
+    private WastePickupController pickup;
+    private BeachZoneManager beachZones;
+    private AudioSource effects;
+    private AudioClip gain, loss, drop;
+    internal bool CarryEnabled => pickup != null && pickup.isActiveAndEnabled;
+    internal bool HasSortingTarget => CarryEnabled && pickup.HasSortingTarget();
+    internal bool InteractionBlocked => completionUiOpen || Time.timeScale <= 0f || !player || !player.isActiveAndEnabled || player.MovementLocked;
+
+    internal bool CanCollect(WasteItem item)
+    {
+        if (cityLevel) return item.cityZone == GetActiveCityZone();
+        if (!beachLevel) return item.area == GetActiveArea() &&
+            (item.area != ParkArea.Area2 || !entranceGate || entranceGate.IsUnlocked);
+        int zone = beachZones ? beachZones.GetNextZoneToRestore() : 0;
+        return zone == item.beachZone;
+    }
     private PlayerMovement player;
     private Area2EntranceGate entranceGate;
     private int score;
-    private int totalPenalties;
+    internal int CurrentScore => score;
     private int totalArea1;
     private int totalArea2;
     private bool area1Complete;
@@ -42,16 +59,24 @@ public sealed class SortingManager : MonoBehaviour
     private TMP_Text popupButtonText;
     private Button popupButton;
     private int area1PopupPhase;
+    private bool beachLevel;
+    private bool cityLevel;
 
-    private bool introPlaying;
-    public bool ClockPaused => introPlaying || completionUiOpen || (entranceGate && entranceGate.IsAnimating);
-    private AudioSource effects;
-    private AudioClip pickup, drop, gain, loss;
-    [SerializeField, Min(.5f)] private float interactionRange = 2.4f;
-    private WasteItem[] wasteItems;
-    private SortingBin[] bins;
-    private TMP_Text prompt;
-    private float feedbackUntil;
+    public void ConfigureBeach(TMP_Text score, TMP_Text feedback, TMP_Text progress)
+    {
+        beachLevel = true;
+        scoreText = score;
+        feedbackText = feedback;
+        progressText = progress;
+    }
+
+    public void ConfigureCity(TMP_Text score, TMP_Text feedback, TMP_Text progress)
+    {
+        cityLevel = true;
+        scoreText = score;
+        feedbackText = feedback;
+        progressText = progress;
+    }
 
     private void Awake()
     {
@@ -99,117 +124,6 @@ public sealed class SortingManager : MonoBehaviour
         }
     }
 
-    private void Start()
-    {
-        player = FindFirstObjectByType<PlayerMovement>();
-        entranceGate = FindFirstObjectByType<Area2EntranceGate>();
-        StyleParkText();
-        totalArea1 = CountWaste(ParkArea.Area1);
-        totalArea2 = CountWaste(ParkArea.Area2);
-        UpdateScore();
-        UpdateProgress();
-        wasteItems = FindObjectsByType<WasteItem>(FindObjectsSortMode.None);
-        bins = FindObjectsByType<SortingBin>(FindObjectsSortMode.None);
-        SortingStationBoard.Install(bins, parkFont, Camera.main);
-        BuildPrompt();
-        effects = gameObject.AddComponent<AudioSource>();
-        pickup = Resources.Load<AudioClip>("WastePickup");
-        drop = Resources.Load<AudioClip>("BinDrop");
-        gain = Resources.Load<AudioClip>("ScoreGain");
-        loss = Resources.Load<AudioClip>("ScoreLoss");
-        var birds = gameObject.AddComponent<AudioSource>();
-        birds.clip = Resources.Load<AudioClip>("ParkAmbience");
-        birds.volume = .38f;
-        birds.loop = true;
-        birds.Play();
-        if (player && Camera.main && GetActiveArea() == ParkArea.Area1)
-            StartCoroutine(PlayParkIntro(Camera.main));
-    }
-
-    private void BuildPrompt()
-    {
-        // Replace the narrow label over the player with a screen-space prompt.
-        if (feedbackText) feedbackText.enabled = false;
-        var hud = new GameObject("Sorting HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-        hud.transform.SetParent(transform, false);
-        var canvas = hud.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 5;
-        var scaler = hud.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1600, 900);
-        scaler.matchWidthOrHeight = 0.5f;
-
-        var panel = new GameObject("Interaction", typeof(RectTransform), typeof(Image));
-        panel.transform.SetParent(hud.transform, false);
-        var rect = panel.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.18f, 0);
-        rect.anchorMax = new Vector2(0.82f, 0);
-        rect.pivot = new Vector2(0.5f, 0);
-        rect.sizeDelta = new Vector2(0, 84);
-        rect.anchoredPosition = new Vector2(0, 42);
-        var background = panel.GetComponent<Image>();
-        background.color = new Color(0.01f, 0.16f, 0.10f, 0.93f);
-        background.raycastTarget = false;
-        prompt = CreatePopupText(rect, "Action", Vector2.zero, Vector2.zero, 35,
-            FontStyles.Bold, new Color32(255, 249, 221, 255), TextAlignmentOptions.Center);
-        Stretch(prompt.rectTransform);
-        prompt.margin = new Vector4(14, 4, 14, 4);
-        prompt.enableAutoSizing = true;
-        prompt.fontSizeMin = 18;
-        prompt.fontSizeMax = 35;
-        prompt.raycastTarget = false;
-    }
-
-    private T Nearest<T>(T[] targets) where T : MonoBehaviour
-    {
-        T nearest = null;
-        float best = interactionRange * interactionRange;
-        Vector3 origin = player.transform.position;
-        foreach (T target in targets)
-        {
-            if (!target || !target.isActiveAndEnabled) continue;
-            // Mesh pivots can be offset from the visible item.
-            Vector3 point = target.TryGetComponent(out Collider shape) && shape.enabled
-                ? shape.bounds.ClosestPoint(origin) : target.transform.position;
-            float distance = (point - origin).sqrMagnitude;
-            if (distance >= best) continue;
-            best = distance;
-            nearest = target;
-        }
-        return nearest;
-    }
-
-    private void Update()
-    {
-
-        UpdateProgress();
-        if (introPlaying || completionUiOpen || !player || Time.timeScale == 0) return;
-        bool interact = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
-        const string key = "<color=#FFD85C>[E]</color> ";
-        if (!selectedWaste)
-        {
-            var item = Nearest(wasteItems);
-            if (interact && item) SelectWaste(item);
-            else if (Time.unscaledTime >= feedbackUntil)
-                prompt.text = item ? key + "Pick up " + item.category : "Stand near litter and press " + key + "to pick it up";
-        }
-        else
-        {
-            var bin = Nearest(bins);
-            if (interact && bin) TrySort(bin);
-            else if (Time.unscaledTime >= feedbackUntil)
-                prompt.text = bin ? key + "Put " + selectedWaste.category + " in " + bin.acceptsCategory + " bin"
-                    : "Carrying " + selectedWaste.category + "   |   Press " + key + "at the matching bin";
-        }
-    }
-
-    private void Feedback(string message)
-    {
-        prompt.text = message;
-        feedbackUntil = Time.unscaledTime + 1.2f;
-    }
-
     private IEnumerator PlayParkIntro(Camera cam)
     {
         var movie = gameObject.AddComponent<VideoPlayer>();
@@ -241,7 +155,6 @@ public sealed class SortingManager : MonoBehaviour
         hint.rectTransform.anchoredPosition = new Vector2(-100, 32);
         hint.text = "[SPACE]  Skip";
         hint.outlineWidth = .22f;
-        prompt.transform.parent.gameObject.SetActive(false);
         introPlaying = true;
         player.SetMovementLocked(true);
         if (restoreFollow) follow.enabled = false;
@@ -263,16 +176,97 @@ public sealed class SortingManager : MonoBehaviour
             if (hudWasVisible && hud) hud.enabled = true;
             if (restoreFollow && follow) follow.enabled = true;
             if (player) player.SetMovementLocked(false);
-            if (prompt) prompt.transform.parent.gameObject.SetActive(true);
             introPlaying = false;
         }
     }
 
-    private IEnumerator PlaySortResult(AudioClip result)
+    private bool introPlaying;
+    internal bool ClockPaused => introPlaying || InteractionBlocked || (entranceGate && entranceGate.IsAnimating);
+    internal int OvertimeLost { get; private set; }
+
+    private int DeductPoints(int requested)
     {
-        effects.PlayOneShot(drop, .85f);
-        yield return new WaitForSecondsRealtime(.15f);
-        effects.PlayOneShot(result, .75f);
+        int lost = Mathf.Clamp(requested, 0, score);
+        score -= lost;
+        return lost;
+    }
+
+    internal void ApplyTimePenalty(int points)
+    {
+        int lost = DeductPoints(points);
+        OvertimeLost += lost;
+        UpdateScore();
+        if (feedbackText) feedbackText.text = $"Overtime: -{lost} points. Keep cleaning!";
+    }
+
+    private void Start()
+    {
+        beachLevel = beachLevel || SceneManager.GetActiveScene().name == "Beach";
+        cityLevel = cityLevel || SceneManager.GetActiveScene().name == "City";
+        player = FindFirstObjectByType<PlayerMovement>();
+        entranceGate = FindFirstObjectByType<Area2EntranceGate>();
+        if (!beachLevel && !cityLevel)
+        {
+            StyleParkText();
+            SortingStationBoard.Install(FindObjectsByType<SortingBin>(FindObjectsSortMode.None), parkFont, Camera.main);
+            if (player && Camera.main && GetActiveArea() == ParkArea.Area1)
+                StartCoroutine(PlayParkIntro(Camera.main));
+        }
+        if (beachLevel) beachZones = FindFirstObjectByType<BeachZoneManager>();
+        totalArea1 = beachZones ? beachZones.TotalWaste : CountWaste(ParkArea.Area1);
+        if (beachZones && !beachZones.IsReplay)
+        {
+            score = EcoProgressSave.BeachComplete ? EcoProgressSave.BeachScore : EcoProgressSave.BeachCheckpointScore;
+            OvertimeLost = EcoProgressSave.BeachComplete ? EcoProgressSave.BeachOvertime : EcoProgressSave.CheckpointOvertime;
+        }
+        totalArea2 = beachLevel || cityLevel ? 0 : CountWaste(ParkArea.Area2);
+        if (cityLevel)
+            foreach (WasteItem item in FindObjectsByType<WasteItem>(FindObjectsSortMode.None))
+                if (item != null && item.cityZone >= 0 && item.cityZone < cityZoneTotals.Length) cityZoneTotals[item.cityZone]++;
+        UpdateScore();
+        UpdateProgress();
+        string scene = SceneManager.GetActiveScene().name;
+        if (player && (cityLevel || beachLevel || scene == "Gameplay_Level1_Repaired" || scene == "Gameplay"))
+        {
+            effects = gameObject.AddComponent<AudioSource>();
+            gain = Resources.Load<AudioClip>("ScoreGain");
+            loss = Resources.Load<AudioClip>("ScoreLoss");
+            drop = Resources.Load<AudioClip>("BinDrop");
+            if (!beachLevel)
+            {
+                var loop = gameObject.AddComponent<AudioSource>();
+                loop.clip = Resources.Load<AudioClip>(cityLevel ? "CityAmbience" : "ParkAmbience");
+                loop.loop = true;
+                loop.volume = cityLevel ? .15f : .32f;
+                if (loop.clip) loop.Play();
+            }
+            pickup = gameObject.AddComponent<WastePickupController>();
+            pickup.Initialize(this, player, effects);
+        }
+        if (feedbackText) feedbackText.text = CarryEnabled ? "" : "Select waste, then select a bin.";
+    }
+
+    private void Update()
+    {
+        if (!CarryEnabled && cityLevel && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
+            (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+        {
+            Camera camera = Camera.main;
+            if (camera != null)
+            {
+                Ray ray = camera.ScreenPointToRay(Mouse.current.position.ReadValue());
+                RaycastHit[] hits = Physics.RaycastAll(ray, 250f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+                System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                foreach (RaycastHit hit in hits)
+                {
+                    WasteItem waste = hit.collider.GetComponentInParent<WasteItem>();
+                    SortingBin bin = hit.collider.GetComponentInParent<SortingBin>();
+                    if (waste != null) { SelectWaste(waste); break; }
+                    if (bin != null) { TrySort(bin); break; }
+                }
+            }
+        }
+        UpdateProgress();
     }
 
     private void OnDestroy()
@@ -282,74 +276,148 @@ public sealed class SortingManager : MonoBehaviour
 
     public void SelectWaste(WasteItem waste)
     {
-        if (Time.timeScale == 0 || !waste || !waste.isActiveAndEnabled || selectedWaste || introPlaying || completionUiOpen || !prompt) return;
-        selectedWaste = waste;
-        waste.gameObject.SetActive(false);
-        if (pickup) effects.PlayOneShot(pickup, 0.8f);
-        feedbackUntil = 0;
-        prompt.text = "Carrying " + waste.category + "   |   Press [E] at the matching bin";
+        if (CarryEnabled || waste == null || completionUiOpen) return;
+        clickSelection = waste;
+        if (feedbackText != null) feedbackText.text = "Selected: " + waste.category;
     }
 
     public void TrySort(SortingBin bin)
     {
-        if (introPlaying || completionUiOpen) return;
+        if (CarryEnabled) return;
+        Sort(clickSelection, bin);
+        clickSelection = null;
+    }
+
+    internal void SortForWorker(WasteItem item, SortingBin bin)
+    {
+        if (item && item.isActiveAndEnabled && CanCollect(item)) Sort(item, bin);
+    }
+
+    internal bool Sort(WasteItem selectedWaste, SortingBin bin)
+    {
+        if (introPlaying || completionUiOpen || (selectedWaste && !selectedWaste.gameObject.activeInHierarchy)) return false;
         if (bin == null || selectedWaste == null)
         {
-            Feedback("Pick up waste first with [E]");
-            return;
+            if (feedbackText != null) feedbackText.text = "Select a waste item first!";
+            return false;
+        }
+
+        if (beachLevel)
+        {
+            int activeZone = beachZones ? beachZones.GetNextZoneToRestore() : 0;
+            if (selectedWaste.beachZone != activeZone || bin.beachZone != activeZone)
+            {
+                if (feedbackText != null) feedbackText.text = "Finish the current Beach zone before cleaning the next one.";
+                return false;
+            }
+        }
+
+        if (cityLevel)
+        {
+            int activeZone = GetActiveCityZone();
+            if (activeZone < 0 || selectedWaste.cityZone != activeZone || bin.cityZone != activeZone)
+            {
+                if (feedbackText != null) feedbackText.text = "Finish the current City sector before cleaning the next one.";
+                return false;
+            }
         }
 
         if (bin.area != selectedWaste.area)
         {
-            Feedback("Use the sorting station in the original area");
-            return;
+            if (feedbackText != null) feedbackText.text = "Use the sorting station in this area.";
+            return false;
         }
 
-        if (bin.acceptsCategory == selectedWaste.category)
+        if (beachLevel && bin.beachZone != selectedWaste.beachZone)
+        {
+            if (feedbackText != null) feedbackText.text = "Use a sorting station in this zone.";
+            return false;
+        }
+
+        if (cityLevel && bin.cityZone != selectedWaste.cityZone)
+        {
+            if (feedbackText != null) feedbackText.text = "Use a sorting station in this City sector.";
+            return false;
+        }
+
+        bool correct = bin.acceptsCategory == selectedWaste.category;
+        if (correct)
         {
             WasteItem sortedWaste = selectedWaste;
             score += 10;
-            HashSet<int> cleaned = sortedWaste.area == ParkArea.Area2 ? cleanedArea2 : cleanedArea1;
-            cleaned.Add(sortedWaste.GetInstanceID());
+            if (beachZones) beachZones.ReportSorted(sortedWaste.beachZone);
+            else
+            {
+                HashSet<int> cleaned = sortedWaste.area == ParkArea.Area2 ? cleanedArea2 : cleanedArea1;
+                cleaned.Add(sortedWaste.GetInstanceID());
+            }
+            if (cityLevel && sortedWaste.cityZone >= 0 && sortedWaste.cityZone < cleanedCityZones.Length)
+                cleanedCityZones[sortedWaste.cityZone].Add(sortedWaste.GetInstanceID());
+            sortedWaste.gameObject.SetActive(false);
             Destroy(sortedWaste.gameObject);
-            Feedback("<color=#99FF87>+10 points</color>   Correct bin!");
-            StartCoroutine(PlaySortResult(gain));
+            if (effects && drop) effects.PlayOneShot(drop);
+            if (effects && gain) effects.PlayOneShot(gain);
+            if (feedbackText != null) feedbackText.text = "Correct! +10 points";
         }
         else
         {
             int lost = DeductPoints(5);
-            selectedWaste.gameObject.SetActive(true);
-            Feedback(lost > 0 ? $"<color=#FFB49C>-{lost} points</color>   Wrong bin. Waste returned."
-                : "Wrong bin. Waste returned. Score stays at zero.");
-            StartCoroutine(PlaySortResult(loss));
+            if (effects && loss) effects.PlayOneShot(loss);
+            if (feedbackText != null) feedbackText.text = $"Wrong bin! -{lost} points";
         }
 
-        selectedWaste = null;
         UpdateScore();
         UpdateProgress();
         CheckCompletion();
+        return correct;
     }
 
     private void CheckCompletion()
     {
+        if (cityLevel && !area1Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1)
+        {
+            area1Complete = true;
+            GameRunProgress.CompleteCity(score, cleanedArea1.Count, totalArea1);
+            if (feedbackText != null) feedbackText.text = "City cleaned! Final results are ready.";
+            ShowFinalCompletion("CITY CLEANED!", "Great work! The City is clean.", "Victory");
+            return;
+        }
+        if (beachLevel && !area2Complete && totalArea1 > 0 && beachZones != null && beachZones.TotalSorted >= totalArea1 && beachZones.AllRestored)
+        {
+            area2Complete = true;
+            GameRunProgress.CompleteBeach(score, beachZones.TotalSorted, totalArea1, OvertimeLost);
+            if (feedbackText != null) feedbackText.text = "Beach cleaned! Final results are ready.";
+            ShowFinalCompletion("BEACH CLEANED!", "Wonderful work! The whole coastline is clean.", "WorldMap");
+            return;
+        }
+        if (beachLevel || cityLevel) return;
         if (!area1Complete && totalArea1 > 0 && cleanedArea1.Count >= totalArea1)
         {
             area1Complete = true;
             area1PopupPhase = 0;
-            prompt.transform.parent.gameObject.SetActive(false);
+            if (feedbackText != null) feedbackText.text = "Area 1 is clean!";
             ShowArea1Completion();
         }
 
         if (!area2Complete && totalArea2 > 0 && cleanedArea2.Count >= totalArea2)
         {
             area2Complete = true;
-            int completedCount = cleanedArea1.Count + cleanedArea2.Count;
-            int totalCount = totalArea1 + totalArea2;
-            float percentage = completedCount * 100f / Mathf.Max(1, totalCount);
-            VictoryResultsHandoff.Set(score, completedCount, totalCount, percentage, totalPenalties);
-            prompt.transform.parent.gameObject.SetActive(false);
-            ShowArea2Completion();
+            int coinsEarned = GameRunProgress.CompletePark(score, cleanedArea1.Count + cleanedArea2.Count, totalArea1 + totalArea2, OvertimeLost);
+            if (feedbackText != null) feedbackText.text = "AREA 2 COMPLETE! " + cleanedArea2.Count + " / " + totalArea2;
+            ShowArea2Completion(coinsEarned);
         }
+    }
+
+    public void CheckBeachCompletionAfterRestoration()
+    {
+        if (beachLevel) CheckCompletion();
+    }
+
+    private int GetActiveCityZone()
+    {
+        for (int zone = 0; zone < cityZoneTotals.Length; zone++)
+            if (cityZoneTotals[zone] > 0 && cleanedCityZones[zone].Count < cityZoneTotals[zone]) return zone;
+        return -1;
     }
 
     private void ShowArea1Completion()
@@ -384,7 +452,6 @@ public sealed class SortingManager : MonoBehaviour
     {
         yield return AnimatePopupOut();
         completionUiOpen = false;
-        prompt.transform.parent.gameObject.SetActive(true);
         if (entranceGate == null) entranceGate = FindFirstObjectByType<Area2EntranceGate>();
         if (entranceGate != null)
         {
@@ -395,24 +462,87 @@ public sealed class SortingManager : MonoBehaviour
         popupButton.interactable = true;
     }
 
-    private void ShowArea2Completion()
+    private void ShowArea2Completion(int coinsEarned)
     {
         BuildCompletionUiIfNeeded();
         completionUiOpen = true;
         if (player != null) player.SetMovementLocked(true);
         popupButton.gameObject.SetActive(false);
-        popupTitle.text = "AREA 2 COMPLETE!";
-        popupBody.text = "Amazing work! You've cleaned the whole park.\n\nYour results are ready.";
+        popupTitle.text = "PARK COMPLETE!";
+        popupBody.text = "Park results: " + score + " points and " + (cleanedArea1.Count + cleanedArea2.Count) + " / " + (totalArea1 + totalArea2) + " items sorted.\n\nEco Coins: +" + coinsEarned + "\nNext stop: your island map.";
         ShowPopup();
         popupButton.gameObject.SetActive(false);
-        StartCoroutine(LoadVictoryAfterCelebration());
+        StartCoroutine(CelebrateParkAndReturnToMap());
     }
 
-    private IEnumerator LoadVictoryAfterCelebration()
+    private IEnumerator CelebrateParkAndReturnToMap()
+    {
+        if (player != null)
+        {
+            Transform timmy = player.transform;
+            Vector3 start = timmy.position;
+            for (int hop = 0; hop < 2; hop++)
+            {
+                float elapsed = 0f;
+                while (elapsed < 0.72f)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float phase = Mathf.Clamp01(elapsed / 0.72f);
+                    timmy.position = start + Vector3.up * (1.15f * Mathf.Sin(phase * Mathf.PI));
+                    yield return null;
+                }
+                timmy.position = start;
+            }
+            CreateCelebrationBurst(start + Vector3.up * 1.1f);
+        }
+
+        yield return new WaitForSecondsRealtime(1.3f);
+        yield return AnimatePopupOut();
+        SceneManager.LoadScene("WorldMap");
+    }
+
+    private static void CreateCelebrationBurst(Vector3 position)
+    {
+        GameObject effectObject = new GameObject("Park Completion Confetti");
+        effectObject.transform.position = position;
+        ParticleSystem effect = effectObject.AddComponent<ParticleSystem>();
+        var main = effect.main;
+        main.duration = 1.7f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.4f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3.2f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.4f, 0.9f, 0.48f), new Color(1f, 0.84f, 0.27f));
+        main.gravityModifier = 0.45f;
+        var emission = effect.emission;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 45) });
+        var shape = effect.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 32f;
+        shape.radius = 0.25f;
+        effect.Play();
+        Destroy(effectObject, 3f);
+    }
+
+    private void ShowFinalCompletion(string title, string body, string scene)
+    {
+        BuildCompletionUiIfNeeded();
+        completionUiOpen = true;
+        if (player != null) player.SetMovementLocked(true);
+        popupTitle.text = title;
+        popupBody.text = body;
+        popupButton.gameObject.SetActive(false);
+        ShowPopup();
+        popupButton.gameObject.SetActive(false);
+        StartCoroutine(LoadNextSceneAfterCelebration(scene));
+    }
+
+    private IEnumerator LoadNextSceneAfterCelebration(string scene)
     {
         yield return new WaitForSecondsRealtime(2.6f);
         yield return AnimatePopupOut();
-        SceneManager.LoadScene("Victory");
+        SceneManager.LoadScene(scene);
     }
 
     private void BuildCompletionUiIfNeeded()
@@ -464,7 +594,7 @@ public sealed class SortingManager : MonoBehaviour
         accentRect.anchoredPosition = Vector2.zero;
         accent.GetComponent<Image>().color = new Color(0.52f, 0.82f, 0.43f, 1f);
 
-        popupTitle = CreatePopupText(card.transform, "Completion Title", new Vector2(0f, 125f), new Vector2(660f, 82f), 42f, FontStyles.Bold, new Color32(255, 216, 92, 255), TextAlignmentOptions.Center);
+        popupTitle = CreatePopupText(card.transform, "Completion Title", new Vector2(0f, 125f), new Vector2(660f, 82f), 42f, FontStyles.Bold, new Color(0.93f, 0.98f, 0.83f, 1f), TextAlignmentOptions.Center);
         popupBody = CreatePopupText(card.transform, "Completion Message", new Vector2(0f, 15f), new Vector2(630f, 190f), 26f, FontStyles.Normal, Color.white, TextAlignmentOptions.Center);
 
         GameObject buttonObject = new GameObject("Continue Button", typeof(RectTransform), typeof(Image), typeof(Button));
@@ -475,21 +605,22 @@ public sealed class SortingManager : MonoBehaviour
         buttonRect.sizeDelta = new Vector2(270f, 68f);
         buttonRect.anchoredPosition = new Vector2(0f, 44f);
         Image buttonImage = buttonObject.GetComponent<Image>();
-        buttonImage.color = new Color32(255, 210, 85, 255);
+        buttonImage.color = new Color(0.47f, 0.74f, 0.36f, 1f);
         popupButton = buttonObject.GetComponent<Button>();
         popupButton.targetGraphic = buttonImage;
         ColorBlock colors = popupButton.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1f, .95f, .8f, 1f);
-        colors.pressedColor = new Color(.85f, .8f, .7f, 1f);
+        colors.normalColor = new Color(0.47f, 0.74f, 0.36f, 1f);
+        colors.highlightedColor = new Color(0.59f, 0.84f, 0.45f, 1f);
+        colors.pressedColor = new Color(0.32f, 0.61f, 0.27f, 1f);
         popupButton.colors = colors;
         popupButton.onClick.AddListener(AdvanceArea1Popup);
         popupButtonText = CreatePopupText(buttonObject.transform, "Button Label", Vector2.zero, Vector2.zero, 23f, FontStyles.Bold, new Color(0.035f, 0.12f, 0.085f, 1f), TextAlignmentOptions.Center);
         Stretch(popupButtonText.rectTransform);
+        EcoDialog.Completion(popupCard, popupTitle, popupBody, popupButton, popupButtonText);
         popupButtonText.text = "CONTINUE";
     }
 
-    private TMP_Text CreatePopupText(Transform parent, string name, Vector2 position, Vector2 size, float fontSize, FontStyles style, Color color, TextAlignmentOptions alignment)
+    private static TMP_Text CreatePopupText(Transform parent, string name, Vector2 position, Vector2 size, float fontSize, FontStyles style, Color color, TextAlignmentOptions alignment)
     {
         GameObject textObject = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
         textObject.transform.SetParent(parent, false);
@@ -499,9 +630,9 @@ public sealed class SortingManager : MonoBehaviour
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
         TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
-        if (parkFont) text.font = parkFont;
+        if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
         text.fontSize = fontSize;
-        text.fontStyle = parkFont ? FontStyles.Normal : style;
+        text.fontStyle = style;
         text.color = color;
         text.alignment = alignment;
         text.textWrappingMode = TextWrappingModes.Normal;
@@ -577,35 +708,42 @@ public sealed class SortingManager : MonoBehaviour
         return count;
     }
 
-    private int DeductPoints(int requested)
-    {
-        int lost = Mathf.Clamp(requested, 0, score);
-        score -= lost;
-        totalPenalties += lost;
-        return lost;
-    }
-
-    public void ApplyTimePenalty(int points)
-    {
-        int lost = DeductPoints(points);
-        UpdateScore();
-        Feedback(lost > 0 ? $"<color=#FFB49C>Overtime! -{lost} points.</color>   Keep cleaning!"
-            : "Overtime! Score stays at zero. Keep cleaning!");
-    }
-
     private void UpdateScore()
     {
-        if (scoreText != null) scoreText.text = "<size=68%><color=#BAEF78>SCORE</color></size>\n<size=140%><color=#FFD85C>" + score + "</color></size>";
+        if (scoreText != null) scoreText.text = "<size=68%><color=#A9CDB7><b>SCORE</b></color></size>\n<size=140%><color=#EAF8EE><b>" + score + "</b></color></size>";
     }
 
     private void UpdateProgress()
     {
         if (progressText == null && progressFill == null) return;
-        ParkArea active = GetActiveArea();
-        int cleaned = active == ParkArea.Area2 ? cleanedArea2.Count : cleanedArea1.Count;
-        int total = active == ParkArea.Area2 ? totalArea2 : totalArea1;
+        ParkArea active = beachLevel || cityLevel ? ParkArea.Area1 : GetActiveArea();
+        int cleaned = beachZones ? beachZones.TotalSorted : active == ParkArea.Area2 ? cleanedArea2.Count : cleanedArea1.Count;
+        int total = beachLevel ? totalArea1 : active == ParkArea.Area2 ? totalArea2 : totalArea1;
         int percentage = total > 0 ? Mathf.RoundToInt(cleaned * 100f / total) : 0;
-        if (progressText != null) progressText.text = "<color=#BAEF78>AREA " + (active == ParkArea.Area2 ? "2" : "1") + "</color> CLEANED: " + cleaned + " / " + total + " (" + percentage + "%)";
+        if (progressText != null)
+        {
+            if (beachLevel)
+            {
+                BeachZoneManager zones = beachZones;
+                int zone = zones != null && player != null ? zones.GetZoneAtPosition(player.transform.position) : 0;
+                string zoneName = BeachLevelBootstrap.ZoneNames[Mathf.Clamp(zone, 0, BeachLevelBootstrap.ZoneCount - 1)];
+                int zoneCleaned = zones != null ? zones.GetSorted(zone) : 0;
+                int zoneTotal = zones != null ? zones.GetTotal(zone) : 0;
+                string zoneStatus = "ZONE " + (zone + 1) + "/3 · " + zoneName + " " + zoneCleaned + "/" + zoneTotal;
+                progressText.text = zones && zones.IsReplay
+                    ? "BEACH RESTORED " + total + "/" + total + "\nREPLAY · " + zoneStatus + "   |   " + cleaned + " of " + total + " (" + percentage + "%)"
+                    : zoneStatus + "   |   BEACH CLEANED " + cleaned + "/" + total + " (" + percentage + "%)";
+            }
+            else if (cityLevel)
+            {
+                int sector = player != null ? CityLevelBootstrap.GetZoneAtPosition(player.transform.position) : 0;
+                progressText.text = "CITY SECTOR " + (sector + 1) + "/3 · CITY CLEANED " + cleaned + "/" + total + " (" + percentage + "%)";
+            }
+            else
+            {
+                progressText.text = "AREA " + (active == ParkArea.Area2 ? "2" : "1") + " CLEANED: " + cleaned + " / " + total + " (" + percentage + "%)";
+            }
+        }
         if (progressFill != null)
         {
             progressFill.fillAmount = total > 0 ? Mathf.Clamp01((float)cleaned / total) : 0f;
