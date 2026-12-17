@@ -38,7 +38,8 @@ public sealed class PuzzleCentreController : MonoBehaviour
     private bool resolving;
     private bool ended;
     private PlayerMovement player;
-    public bool IsModalOpen => (centrePanel != null && centrePanel.activeSelf) ||
+    private NatureCentre nature;
+    public bool IsModalOpen => (nature && nature.IsOpen) || (centrePanel != null && centrePanel.activeSelf) ||
         (boardPanel != null && boardPanel.activeSelf) || (resultPanel != null && resultPanel.activeSelf);
 
     public void Initialize(string registeredLevelId)
@@ -51,12 +52,17 @@ public sealed class PuzzleCentreController : MonoBehaviour
         BuildCentre();
         BuildBoard();
         BuildResult();
+        if (gameObject.scene.name == "Beach" || gameObject.scene.name == "City")
+        {
+            nature = gameObject.AddComponent<NatureCentre>();
+            nature.Initialize(canvas, this);
+        }
         RefreshStars();
     }
 
     public void OpenCentre()
     {
-        if (centrePanel == null) return;
+        if (centrePanel == null || (nature && nature.IsOpen)) return;
         centrePanel.SetActive(true);
         boardPanel.SetActive(false);
         resultPanel.SetActive(false);
@@ -107,6 +113,7 @@ public sealed class PuzzleCentreController : MonoBehaviour
         Button access = MakeButton(canvasObject.transform, "Get Rewards Access", "GET REWARDS",
             new Vector2(-36, 32), new Vector2(292, 76), new Vector2(1, 0), 24);
         EcoDialog.Reward(access);
+        canvasObject.AddComponent<TrashReveal>().Build();
         access.onClick.AddListener(OpenCentre);
     }
 

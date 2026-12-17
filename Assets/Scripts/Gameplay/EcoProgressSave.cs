@@ -99,6 +99,66 @@ public static class EcoProgressSave
     public static bool HasFoundHiddenWaste(string levelId) =>
         PlayerPrefs.GetInt("EcoClean.HiddenWaste.Found." + SafeId(levelId), 0) != 0;
 
+    private const string NatureKey = "EcoClean.Nature.";
+    public static int RecruitmentPoints => PlayerPrefs.GetInt(NatureKey + "RP", 0);
+    public static bool NatureIntroSeen => PlayerPrefs.GetInt(NatureKey + "Intro", 0) == 1;
+    public static void FinishNatureIntro()
+    {
+        PlayerPrefs.SetInt(NatureKey + "Intro", 1);
+        PlayerPrefs.Save();
+    }
+
+    public static bool HasLandscape(int index) =>
+        PlayerPrefs.GetInt(NatureKey + NatureCollection.Ids[index], 0) == 1;
+
+    internal static int FinishLandscape(int index)
+    {
+        if (HasLandscape(index)) return 0;
+        PlayerPrefs.SetInt(NatureKey + NatureCollection.Ids[index], 1);
+        PlayerPrefs.SetInt(NatureKey + "RP", RecruitmentPoints + NatureCollection.Reward);
+        PlayerPrefs.Save();
+        return NatureCollection.Reward;
+    }
+
+    public static bool HasSpecialist(int zone) =>
+        PlayerPrefs.GetInt(NatureKey + "Helper." + zone, 0) == 1;
+
+    internal static bool SpecialistAreaUnlocked(int zone)
+    {
+        if (zone < 0 || zone >= BeachLevelBootstrap.ZoneCount) return false;
+        // A Beach replay has its own restoration state. Elsewhere use permanent progress.
+        var beach = Object.FindFirstObjectByType<BeachZoneManager>();
+        if (beach)
+        {
+            int current = beach.GetNextZoneToRestore();
+            return current < 0 || zone <= current;
+        }
+        for (int i = 0; i < zone; i++)
+            if (!BeachComplete && !IsZoneRestored(i)) return false;
+        return true;
+    }
+
+    internal static bool HireSpecialist(int zone)
+    {
+        var team = NatureCollection.Data.team;
+        if (zone < 0 || zone >= team.Length || HasSpecialist(zone) || !SpecialistAreaUnlocked(zone)) return false;
+        int price = team[zone].cost;
+        if (price <= 0 || RecruitmentPoints < price) return false;
+        PlayerPrefs.SetInt(NatureKey + "Helper." + zone, 1);
+        PlayerPrefs.SetInt(NatureKey + "RP", RecruitmentPoints - price);
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    internal static bool TrySpendRevealStar()
+    {
+        int balance = PuzzleStars;
+        if (balance < 1) return false;
+        PlayerPrefs.SetInt(PuzzleStarsKey, balance - 1);
+        PlayerPrefs.Save();
+        return true;
+    }
+
     public static bool TryRevealHiddenWasteClue(string levelId)
     {
         if (string.IsNullOrWhiteSpace(levelId) || HasHiddenWasteClue(levelId) || HasFoundHiddenWaste(levelId) || PuzzleStars < 1)

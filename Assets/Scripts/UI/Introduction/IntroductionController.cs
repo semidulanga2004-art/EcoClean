@@ -19,11 +19,17 @@ public class IntroductionController : MonoBehaviour
     [SerializeField] private AudioSource audioSource;
     [SerializeField] private AudioClip clickSound;
 
+    [SerializeField] private GameObject timmy;
     private bool isStarting;
 
     private void Start()
     {
-        if (fadeGroup) EcoScreens.Introduction(fadeGroup.GetComponentInParent<Canvas>());
+        if (fadeGroup)
+        {
+            var canvas = fadeGroup.GetComponentInParent<Canvas>();
+            if (timmy) gameObject.AddComponent<EcoWelcome>().BuildBriefing(canvas.transform, timmy);
+            EcoScreens.Introduction(canvas);
+        }
         if (fadeGroup != null)
         {
             fadeGroup.blocksRaycasts = false; // don't block button clicks

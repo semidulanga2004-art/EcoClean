@@ -58,6 +58,15 @@ public sealed class EcoWelcome : MonoBehaviour
         ShowTimmy(spot,0,0,185);
     }
 
+    // A gallery portrait is owned by its page and isolated from playable actors.
+    public void Preview(Transform card, int index, float x, float y, float height)
+    {
+        var actor = NatureCollection.Data.Spawn(index,new Vector3(index*12,1000,-180),Quaternion.Euler(0,195,0));
+        actor.transform.SetParent(transform,true);
+        FrameActor(actor);
+        ShowTimmy(card,x,y,height);
+    }
+
     private void ShowTimmy(Transform parent, float x, float y, float height)
     {
         var shadow = Box(parent,"Foot shadow",x,y-height*.44f,height*.42f,height*.075f,
@@ -72,8 +81,21 @@ public sealed class EcoWelcome : MonoBehaviour
     {
         // Render the original animated model once for both pages, without a second listener.
         var actor = Instantiate(model, new Vector3(0,0,-100), Quaternion.Euler(0,202,0), transform);
-        var animator = actor.GetComponent<Animator>();
-        animator.runtimeAnimatorController = idle;
+        actor.GetComponent<Animator>().runtimeAnimatorController = idle;
+        FrameActor(actor);
+    }
+
+    // Introduction already owns an animated scene instance. Composite it over the park.
+    public void BuildBriefing(Transform canvas, GameObject actor)
+    {
+        actor.transform.SetPositionAndRotation(new Vector3(0,0,-100), Quaternion.Euler(0,202,0));
+        FrameActor(actor);
+        ShowTimmy(canvas,305,-29,672);
+    }
+
+    private void FrameActor(GameObject actor)
+    {
+        var animator = actor.GetComponentInChildren<Animator>();
         animator.applyRootMotion = false;
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.Update(0);

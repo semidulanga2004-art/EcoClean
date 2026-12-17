@@ -25,18 +25,28 @@ public sealed class BeachWorkerManager : MonoBehaviour
     private void Start()
     {
         sorter = SortingManager.Instance;
+        zones = GetComponent<BeachZoneManager>();
+        surfaces.AddRange(Terrain.activeTerrains);
+        litter = FindObjectsByType<WasteItem>(FindObjectsSortMode.None);
         int count = Mathf.Clamp(EcoProgressSave.RecruitedWorkers, 0, 12);
         count = Mathf.Min(count, WorkerLimit);
         for (int i = 0; i < count; i++) SpawnWorker(i);
         BuildAssignmentUi();
+        var chip = EcoUI.Box(assignmentRoot,"Specialist status",0,-145,476,56,EcoUI.Dark,27);
+        chip.anchorMin=chip.anchorMax=new Vector2(.5f,1);
+        activity=EcoUI.Label(chip,"",0,0,452,52,22,EcoUI.Paper);
+        chip.gameObject.SetActive(false);
         RefreshRecruitmentUi();
     }
 
     private void Update()
     {
+        if (!sorter || sorter.InteractionBlocked) return;
+        SpecialistStep();
         for (int i = 0; i < workers.Count; i++)
         {
             Worker worker = workers[i];
+            if (worker.zone != lastZone) continue;
             if (worker.target != null && !worker.target.isActiveAndEnabled)
             {
                 claimedWasteIds.Remove(worker.target.GetInstanceID());
@@ -89,14 +99,15 @@ public sealed class BeachWorkerManager : MonoBehaviour
         workers.Add(new Worker { body = body.transform, zone = 0 });
     }
 
-    private static WasteItem FindWaste(int zone, Vector3 from, HashSet<int> claimed)
+    private WasteItem FindWaste(int zone, Vector3 from, HashSet<int> claimed)
     {
         WasteItem best = null;
         float distance = float.MaxValue;
-        foreach (WasteItem item in FindObjectsByType<WasteItem>(FindObjectsSortMode.None))
+        foreach (WasteItem item in litter)
         {
             if (item == null || !item.isActiveAndEnabled || item.beachZone != zone) continue;
             if (claimed.Contains(item.GetInstanceID())) continue;
+            if (NatureCollection.Jobs[zone]==item.category && EcoProgressSave.HasSpecialist(zone)) continue;
             float d = (item.transform.position - from).sqrMagnitude;
             if (d < distance) { best = item; distance = d; }
         }
@@ -108,6 +119,200 @@ public sealed class BeachWorkerManager : MonoBehaviour
         foreach (SortingBin bin in FindObjectsByType<SortingBin>(FindObjectsSortMode.None))
             if (bin != null && bin.beachZone == zone && bin.acceptsCategory == category) return bin;
         return null;
+    }
+
+    // The coin cleaners keep their flexible assignments. Specialists reserve through
+    // the same claim set and disable WasteItem just like Timmy does while carrying.
+    private sealed class Specialist
+    {
+        public Transform body, hand;
+        public Animator animator;
+        public WasteItem item;
+        public SortingBin bin;
+        public Vector3 origin, dropStart;
+        public Quaternion rotation;
+        public Collider collider;
+        public bool wasEnabled;
+        public float timer;
+        public int claim;
+        public Phase phase;
+    }
+
+    private enum Phase { Search, Approach, Lift, Carry, Deposit }
+    private readonly Specialist[] team = new Specialist[3];
+    private BeachZoneManager zones;
+    private WasteItem[] litter;
+    private TMP_Text activity;
+    private float poll;
+    private int lastZone=-1;
+
+    private void SpecialistStep()
+    {
+        int zone=zones.GetNextZoneToRestore();
+        if (zone!=lastZone)
+        {
+            if (lastZone>=0 && team[lastZone]!=null)
+            {
+                Release(team[lastZone]);
+                team[lastZone].animator.SetFloat("Speed",0);
+            }
+            activity.transform.parent.gameObject.SetActive(false);
+            lastZone=zone;
+            poll=0;
+        }
+        if (zone<0) return;
+        var w=team[zone];
+        if (w==null)
+        {
+            if (Time.time<poll) return;
+            poll=Time.time+.4f;
+            if (!EcoProgressSave.HasSpecialist(zone)) return;
+            var home=BeachLevelBootstrap.GetZoneCenters()[zone]+new Vector3(-1.5f,0,-1.1f);
+            home.y=Ground(home);
+            var actor=NatureCollection.Data.Spawn(zone,home,Quaternion.identity);
+            var anim=actor.GetComponentInChildren<Animator>();
+            w=team[zone]=new Specialist { body=actor.transform,animator=anim,
+                hand=anim.GetBoneTransform(HumanBodyBones.RightHand),bin=FindBin(zone,NatureCollection.Jobs[zone]) };
+            activity.transform.parent.gameObject.SetActive(true);
+            SetJob(w,Phase.Search);
+        }
+        if (!w.body || !w.body.gameObject.activeInHierarchy || !w.bin) { Release(w); return; }
+        if (w.phase==Phase.Search)
+        {
+            if (Time.time<poll) return;
+            poll=Time.time+.4f;
+            float best=float.MaxValue;
+            foreach(var item in litter)
+            {
+                if (!item || !item.isActiveAndEnabled || item.beachZone!=zone ||
+                    item.category!=NatureCollection.Jobs[zone] || !sorter.CanCollect(item) ||
+                    claimedWasteIds.Contains(item.GetInstanceID())) continue;
+                float distance=(w.body.position-item.transform.position).sqrMagnitude;
+                if (distance<best) { best=distance; w.item=item; }
+            }
+            if (!w.item)
+            {
+                activity.text="Helper "+(zone+1)+"   •   "+NatureCollection.Jobs[zone]+" cleared";
+                return;
+            }
+            w.claim=w.item.GetInstanceID();
+            claimedWasteIds.Add(w.claim);
+            w.origin=w.item.transform.position;
+            w.rotation=w.item.transform.rotation;
+            w.collider=w.item.GetComponent<Collider>();
+            w.wasEnabled=w.collider && w.collider.enabled;
+            w.item.enabled=false;
+            SetJob(w,Phase.Approach);
+        }
+        if (!w.item || !w.item.gameObject.activeInHierarchy || !sorter.CanCollect(w.item))
+        {
+            Release(w);
+            return;
+        }
+        w.timer+=Time.deltaTime;
+        switch(w.phase)
+        {
+            case Phase.Approach:
+                if (WalkTo(w,w.origin,.52f)) SetJob(w,Phase.Lift);
+                break;
+            case Phase.Lift:
+                if(w.collider) w.collider.enabled=false;
+                if(w.timer>=.78f) SetJob(w,Phase.Carry);
+                break;
+            case Phase.Carry:
+                if(WalkTo(w,w.bin.transform.position,1.05f))
+                {
+                    w.dropStart=w.item.transform.position;
+                    SetJob(w,Phase.Deposit);
+                }
+                break;
+            case Phase.Deposit:
+                if (w.timer<.65f) break;
+                if (w.item.category==w.bin.acceptsCategory && w.bin.beachZone==zone)
+                {
+                    w.item.enabled=true;
+                    sorter.SortForWorker(w.item,w.bin);
+                }
+                Release(w);
+                break;
+        }
+    }
+
+    private readonly List<Terrain> surfaces = new List<Terrain>();
+
+    private float Ground(Vector3 spot)
+    {
+        foreach (var t in surfaces)
+        {
+            var p=spot-t.transform.position;
+            if (p.x>=0 && p.z>=0 && p.x<t.terrainData.size.x && p.z<t.terrainData.size.z)
+                return t.SampleHeight(spot)+t.transform.position.y;
+        }
+        return 0;
+    }
+
+    private bool WalkTo(Specialist w,Vector3 to,float reach)
+    {
+        Vector3 delta=Vector3.ProjectOnPlane(to-w.body.position,Vector3.up);
+        if(delta.sqrMagnitude>.001f)
+            w.body.rotation=Quaternion.RotateTowards(w.body.rotation,Quaternion.LookRotation(delta),480*Time.deltaTime);
+        if(delta.magnitude<=reach) return true;
+        Vector3 pos=w.body.position+delta.normalized*Mathf.Min(delta.magnitude-reach+.001f,2.1f*Time.deltaTime);
+        pos.y=Ground(pos);
+        w.body.position=pos;
+        return false;
+    }
+
+    private void SetJob(Specialist w,Phase phase)
+    {
+        w.phase=phase;
+        w.timer=0;
+        w.animator.SetFloat("Speed",phase==Phase.Approach || phase==Phase.Carry ? 1 : 0);
+        string verb=phase switch {
+            Phase.Search=>"Looking for", Phase.Approach=>"Collecting", Phase.Lift=>"Picking up",
+            Phase.Carry=>"Carrying", _=>"Depositing"
+        };
+        activity.text="Helper "+(lastZone+1)+"   •   "+verb+" "+NatureCollection.Jobs[lastZone].ToString().ToLowerInvariant();
+    }
+
+    private void LateUpdate()
+    {
+        if (lastZone<0) return;
+        var w=team[lastZone];
+        if (w==null || !w.item || !w.body || w.phase==Phase.Approach || w.phase==Phase.Search) return;
+        // Layer a bending motion over the shared idle and use the animated hand socket.
+        float bend=w.phase==Phase.Lift ? Mathf.Sin(Mathf.PI*w.timer/.78f) : 0;
+        var spine=w.animator.GetBoneTransform(HumanBodyBones.Spine);
+        if (spine) spine.Rotate(w.body.right,43*bend,Space.World);
+        var arm=w.animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+        if (arm) arm.Rotate(w.body.right,-38*(1-bend),Space.World);
+        Vector3 grip=w.hand ? w.hand.position : w.body.position+Vector3.up;
+        if(w.phase==Phase.Deposit)
+        {
+            float t=Mathf.Clamp01(w.timer/.65f);
+            w.item.transform.position=Vector3.Lerp(w.dropStart,w.bin.transform.position+Vector3.up*.54f,t)
+                + Vector3.up*(.48f*Mathf.Sin(t*Mathf.PI));
+        }
+        else w.item.transform.position=Vector3.Lerp(w.origin,grip,w.phase==Phase.Lift?Mathf.SmoothStep(0,1,(w.timer-.24f)/.43f):1);
+    }
+
+    private void Release(Specialist w)
+    {
+        claimedWasteIds.Remove(w.claim);
+        if(w.item && w.item.gameObject.activeSelf)
+        {
+            w.item.transform.SetPositionAndRotation(w.origin,w.rotation);
+            if(w.collider) w.collider.enabled=w.wasEnabled;
+            w.item.enabled=true;
+        }
+        w.item=null;
+        w.phase=Phase.Search;
+        if(w.animator) w.animator.SetFloat("Speed",0);
+    }
+
+    private void OnDisable()
+    {
+        foreach(var w in team) if(w!=null) Release(w);
     }
 
     private void BuildAssignmentUi()

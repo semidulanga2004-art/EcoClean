@@ -8,6 +8,9 @@ public sealed class BeachZoneStation : MonoBehaviour
 
     private void OnMouseDown()
     {
+        if (SortingManager.Instance && SortingManager.Instance.InteractionBlocked) return;
+        if (UnityEngine.EventSystems.EventSystem.current &&
+            UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()) return;
         if (manager != null) manager.OpenPuzzle(zoneIndex);
     }
 }
