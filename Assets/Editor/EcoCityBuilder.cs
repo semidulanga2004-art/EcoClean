@@ -794,7 +794,10 @@ public static partial class EcoCityBuilder
         GameObject sunBlock = Cube("Underground sun blocker", t, new Vector3(16f, -1.0f, 17.5f), new Vector3(160f, .8f, 22f), dark, false);
         sunBlock.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
 
+        // Always closed: the player may use the station but never board the train (passengers are moved by script).
+        // Ignore Raycast keeps the camera from bumping into it; the player's controller still collides.
         GameObject barrier = new GameObject("Platform edge barrier");
+        barrier.layer = 2;
         barrier.transform.SetParent(t, false);
         barrier.transform.localPosition = new Vector3(17f, HallFloor + 1.5f, 23.0f);
         barrier.AddComponent<BoxCollider>().size = new Vector3(18.6f, 3f, .12f);

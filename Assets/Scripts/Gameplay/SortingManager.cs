@@ -130,9 +130,8 @@ public sealed class SortingManager : MonoBehaviour
         movie.playOnAwake = false;
         movie.source = VideoSource.Url;
         movie.url = Application.streamingAssetsPath + "/EcoPark.mp4";
-        movie.renderMode = VideoRenderMode.CameraNearPlane;
-        movie.targetCamera = cam;
-        movie.aspectRatio = VideoAspectRatio.FitInside;
+        // Shown full screen on a black overlay, so nothing of the scene shows around or before the film.
+        movie.renderMode = VideoRenderMode.RenderTexture;
         // The live birdsong continues seamlessly when the film ends or is skipped.
         movie.audioOutputMode = VideoAudioOutputMode.None;
         bool finished = false;
@@ -148,7 +147,21 @@ public sealed class SortingManager : MonoBehaviour
         bool restoreFollow = follow && follow.enabled;
         var hintCanvas = new GameObject("Park intro", typeof(RectTransform), typeof(Canvas));
         hintCanvas.transform.SetParent(transform, false);
-        hintCanvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+        var introCanvas = hintCanvas.GetComponent<Canvas>();
+        introCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        introCanvas.sortingOrder = 100;
+        var black = new GameObject("Black", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        black.transform.SetParent(hintCanvas.transform, false);
+        black.color = Color.black;
+        black.rectTransform.anchorMin = Vector2.zero; black.rectTransform.anchorMax = Vector2.one;
+        black.rectTransform.offsetMin = black.rectTransform.offsetMax = Vector2.zero;
+        var screen = new GameObject("Film", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
+        screen.transform.SetParent(black.transform, false);
+        var film = screen.GetComponent<RawImage>();
+        film.enabled = false;
+        var fitter = screen.GetComponent<AspectRatioFitter>();
+        fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        RenderTexture filmTexture = null;
         var hint = CreatePopupText(hintCanvas.transform, "Skip", Vector2.zero,
             new Vector2(190, 40), 18, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
         hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = Vector2.right;
@@ -161,6 +174,17 @@ public sealed class SortingManager : MonoBehaviour
         if (hudWasVisible) hud.enabled = false;
         try
         {
+            movie.Prepare();
+            float prepareTimeout = Time.realtimeSinceStartup + 5f;
+            while (!movie.isPrepared && !finished && Time.realtimeSinceStartup < prepareTimeout) yield return null;
+            if (movie.isPrepared)
+            {
+                filmTexture = new RenderTexture((int)movie.width, (int)movie.height, 0);
+                movie.targetTexture = filmTexture;
+                film.texture = filmTexture;
+                film.enabled = true;
+                fitter.aspectRatio = movie.height > 0 ? (float)movie.width / movie.height : 16f / 9f;
+            }
             movie.Play();
             float timeout = Time.realtimeSinceStartup + 12f;
             while (!finished && Time.realtimeSinceStartup < timeout)
@@ -173,6 +197,7 @@ public sealed class SortingManager : MonoBehaviour
         {
             if (movie) { movie.Stop(); Destroy(movie); }
             if (hintCanvas) Destroy(hintCanvas);
+            if (filmTexture) { filmTexture.Release(); Destroy(filmTexture); }
             if (hudWasVisible && hud) hud.enabled = true;
             if (restoreFollow && follow) follow.enabled = true;
             if (player) player.SetMovementLocked(false);
