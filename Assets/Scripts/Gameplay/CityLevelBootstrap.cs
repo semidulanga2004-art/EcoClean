@@ -10,9 +10,12 @@ public sealed class CityLevelBootstrap : MonoBehaviour
     private readonly System.Collections.Generic.List<GameObject> runtimeObjects = new System.Collections.Generic.List<GameObject>();
     private readonly System.Collections.Generic.List<Material> runtimeMaterials = new System.Collections.Generic.List<Material>();
     private Transform player;
-    private static Vector3 startPosition;
-    private static Vector3 forward;
-    private Vector3 right;
+
+    // Open spots in the City layout (junction at the origin): the plaza near spawn, then the park's north and east paths.
+    // Each sector lines its bins up along `along`; waste lies on the `approach` side, where the label faces.
+    private static readonly Vector3[] SectorCenters = { new Vector3(17.5f, 0.12f, 12.5f), new Vector3(-26f, 0.12f, -14f), new Vector3(-14f, 0.12f, -26f) };
+    private static readonly Vector3[] SectorAlong = { Vector3.right, Vector3.right, Vector3.forward };
+    private static readonly Vector3[] SectorApproach = { Vector3.back, Vector3.forward, Vector3.right };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Register()
@@ -38,10 +41,6 @@ public sealed class CityLevelBootstrap : MonoBehaviour
             return;
         }
         player = controller.transform;
-        startPosition = player.position;
-        forward = Vector3.ProjectOnPlane(player.forward, Vector3.up).normalized;
-        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
-        right = Vector3.Cross(Vector3.up, forward).normalized;
 
         Material plastic = MakeMaterial(new Color(0.12f, 0.58f, 0.84f));
         Material paper = MakeMaterial(new Color(0.94f, 0.75f, 0.25f));
@@ -52,13 +51,13 @@ public sealed class CityLevelBootstrap : MonoBehaviour
 
         for (int zone = 0; zone < 3; zone++)
         {
-            Vector3 center = player.position + forward * (5f + zone * 15f);
+            Vector3 center = SectorCenters[zone], along = SectorAlong[zone], approach = SectorApproach[zone];
             for (int category = 0; category < categories.Length; category++)
             {
-                Vector3 binPosition = center + right * ((category - 1) * 2.5f);
-                CreateBin(category, zone, binPosition, materials[category]);
+                Vector3 binPosition = center + along * ((category - 1) * 2.2f);
+                CreateBin(category, zone, binPosition, materials[category], approach);
 
-                Vector3 wastePosition = center - forward * 2.7f + right * ((category - 1) * 1.1f);
+                Vector3 wastePosition = center + approach * 1.7f + along * ((category - 1) * 1.1f);
                 CreateWaste(zone, category, wastePosition, names[category], materials[category], categories[category]);
             }
         }
@@ -67,11 +66,13 @@ public sealed class CityLevelBootstrap : MonoBehaviour
 
     public static int GetZoneAtPosition(Vector3 position)
     {
-        float progress = Vector3.Dot(position - startPosition, forward);
-        return Mathf.Clamp(Mathf.RoundToInt((progress - 5f) / 15f), 0, 2);
+        int nearest = 0;
+        for (int i = 1; i < SectorCenters.Length; i++)
+            if ((position - SectorCenters[i]).sqrMagnitude < (position - SectorCenters[nearest]).sqrMagnitude) nearest = i;
+        return nearest;
     }
 
-    private void CreateBin(int category, int zone, Vector3 position, Material material)
+    private void CreateBin(int category, int zone, Vector3 position, Material material, Vector3 approach)
     {
         GameObject bin = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         bin.name = "City " + ((WasteCategory)category).ToString().ToUpper() + " Sorting Bin · Sector " + (zone + 1);
@@ -82,7 +83,9 @@ public sealed class CityLevelBootstrap : MonoBehaviour
         sorting.acceptsCategory = (WasteCategory)category;
         sorting.area = ParkArea.Area1;
         sorting.cityZone = zone;
-        AddWorldLabel(bin.transform, ((WasteCategory)category).ToString().ToUpper());
+        // A label on each side, since a TextMesh reads mirrored from behind.
+        AddWorldLabel(bin.transform, ((WasteCategory)category).ToString().ToUpper(), approach);
+        AddWorldLabel(bin.transform, ((WasteCategory)category).ToString().ToUpper(), -approach);
         runtimeObjects.Add(bin);
     }
 
@@ -140,19 +143,25 @@ public sealed class CityLevelBootstrap : MonoBehaviour
         return text;
     }
 
-    private static void AddWorldLabel(Transform parent, string value)
+    private static void AddWorldLabel(Transform parent, string value, Vector3 facing)
     {
-        GameObject child = new GameObject("Bin Label", typeof(TextMesh));
+        GameObject child = new GameObject("Bin Label", typeof(TextMeshPro));
         child.transform.SetParent(parent, false);
-        child.transform.localPosition = Vector3.up * 1.35f;
-        child.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        child.transform.localScale = Vector3.one * .22f;
-        TextMesh label = child.GetComponent<TextMesh>();
+        // Upright on the bin's `facing` side; the bin hides the far-side label. Undo the bin's squashed scale.
+        child.transform.position = parent.position + Vector3.up * .25f + facing * .55f;
+        child.transform.rotation = Quaternion.LookRotation(-facing);
+        Vector3 s = parent.localScale;
+        child.transform.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+        TextMeshPro label = child.GetComponent<TextMeshPro>();
+        label.rectTransform.sizeDelta = new Vector2(2f, .5f);
         label.text = value;
-        label.fontSize = 40;
-        label.anchor = TextAnchor.MiddleCenter;
-        label.alignment = TextAlignment.Center;
+        label.fontSize = 2.2f;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         label.color = Color.white;
+        label.outlineWidth = .2f;
+        label.outlineColor = Color.black;
     }
 
     private Material MakeMaterial(Color color)

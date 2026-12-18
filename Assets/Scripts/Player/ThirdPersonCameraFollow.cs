@@ -36,6 +36,9 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
     private Vector2 lastTouchPosition;
     private bool blockTouchInputUntilRelease;
     private bool warnedAboutTarget;
+    private bool wantsCursorCaptured = true;
+    private PointerEventData centreProbe;
+    private readonly System.Collections.Generic.List<RaycastResult> uiHits = new System.Collections.Generic.List<RaycastResult>();
 
     private void Awake()
     {
@@ -100,6 +103,9 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
     {
         trackedTouchId = -1;
         blockTouchInputUntilRelease = false;
+        // Menus and other scenes need the cursor back.
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     private void ReadMouseOrbit()
@@ -110,11 +116,42 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             return;
         }
 
+        UpdateCursorCapture(mouse);
         bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        if (mouse.rightButton.isPressed && !pointerOverUi)
+        // Captured cursor: moving the mouse looks around. Free cursor: right-drag still looks around.
+        if (Cursor.lockState == CursorLockMode.Locked || (mouse.rightButton.isPressed && !pointerOverUi))
         {
             ApplyOrbitDelta(mouse.delta.ReadValue());
         }
+    }
+
+    // Mouse look captures the cursor. Esc frees it and a click in the world captures it again.
+    // A dialog over the screen centre frees it too, so its buttons can be clicked; it is captured again once the dialog closes.
+    private void UpdateCursorCapture(Mouse mouse)
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) wantsCursorCaptured = false;
+        else if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked &&
+                 !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())) wantsCursorCaptured = true;
+
+        bool capture = wantsCursorCaptured && !DialogCoversScreenCentre();        Cursor.lockState = capture ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !capture;
+    }
+
+    private bool DialogCoversScreenCentre()
+    {
+        EventSystem events = EventSystem.current;
+        if (events == null) return false;
+        centreProbe ??= new PointerEventData(events);
+        centreProbe.position = new Vector2(Screen.width * .5f, Screen.height * .5f);
+        uiHits.Clear();
+        events.RaycastAll(centreProbe, uiHits);
+        // A dialog has a visible panel. Floating text (feedback lines) and invisible overlays (fades at alpha 0) don't count.
+        foreach (RaycastResult hit in uiHits)
+            if (hit.gameObject.TryGetComponent(out UnityEngine.UI.Graphic g) && !(g is TMPro.TMP_Text) && !(g is UnityEngine.UI.Text) &&
+                g.color.a * g.canvasRenderer.GetInheritedAlpha() > .05f)
+                return true;
+        return false;
     }
 
     private bool ReadTouchOrbit()

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -5,7 +6,7 @@ namespace EcoClean.Environment
 {
     // Play-mode self test for the City scene (added from Tools/EcoClean/City/Run self-test).
     // Logs lines prefixed with [CityTest]: vehicle overlaps and visible spawns, people standing inside
-    // walls, the train cycle, and a ride test that puts the player on the train and checks they come back.
+    // walls, the train cycle, and a boarding test that checks the player cannot get into the train.
     public sealed class CityDiagnostics : MonoBehaviour
     {
         private readonly Collider[] hits = new Collider[16];
@@ -14,7 +15,6 @@ namespace EcoClean.Environment
         private PlayerMovement player;
         private string lastPhase;
         private float nextReport;
-        private int rideStage;
         private int doorOpenings;
         private int overlapCount, wallCount;
 
@@ -23,6 +23,33 @@ namespace EcoClean.Environment
             train = FindFirstObjectByType<SubwayTrain>();
             player = FindFirstObjectByType<PlayerMovement>();
             Debug.Log("[CityTest] started");
+            CheckSortingProps();
+        }
+
+        // The sorting level's bins and waste must stand in the open, not inside walls, rails, trees or the road.
+        private void CheckSortingProps()
+        {
+            Physics.SyncTransforms();
+            var props = new List<Component>();
+            props.AddRange(FindObjectsByType<SortingBin>(FindObjectsSortMode.None));
+            props.AddRange(FindObjectsByType<WasteItem>(FindObjectsSortMode.None));
+            int blocked = 0;
+            foreach (Component c in props)
+            {
+                Bounds b = c.GetComponent<Collider>().bounds;
+                Vector3 p = c.transform.position;
+                if (Mathf.Abs(p.x) < 4.6f || Mathf.Abs(p.z) < 4.6f) Report("road " + c.name, $"{c.name} is on the road at {p}");
+                // Skip the bottom 15 cm so the ground it rests on doesn't count.
+                Vector3 min = b.min + Vector3.up * .15f, size = b.max - min;
+                int n = Physics.OverlapBoxNonAlloc(min + size / 2f, size / 2f, hits, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    if (hits[i].GetComponentInParent<SortingBin>() || hits[i].GetComponentInParent<WasteItem>() || hits[i].GetComponentInParent<PlayerMovement>()) continue;
+                    blocked++;
+                    Report("prop " + c.name + hits[i].name, $"{c.name} overlaps {hits[i].name} ({hits[i].transform.parent?.name}) at {p}");
+                }
+            }
+            Debug.Log($"[CityTest] sorting props checked={props.Count} blocked={blocked}");
         }
 
         private void Update()
@@ -111,28 +138,24 @@ namespace EcoClean.Environment
             if (phase == "Dwelling")
             {
                 doorOpenings++;
-                if (rideStage == 0 && doorOpenings == 1)
-                {
-                    // Ride test: step the player aboard into the vestibule beside the first door,
-                    // out of the way of passengers getting off.
-                    Vector3 bay = train.Doors[0].bay.position;
-                    Move(new Vector3(bay.x - 1.0f, bay.y + 0.05f, train.transform.position.z));
-                    rideStage = 1;
-                    Debug.Log("[CityTest] ride test: player placed in the train");
-                }
-                else if (rideStage == 2)
-                {
-                    bool aboard = train.CarriesPlayer(player.transform.position);
-                    Debug.Log(aboard ? "[CityTest] RIDE OK: player came back to the station on the same train"
-                                     : "[CityTest] RIDE FAILED: player is not in the train at the station");
-                    rideStage = 3;
-                }
+                if (doorOpenings == 1) StartCoroutine(BoardingTest());
             }
-            else if (phase == "Tunnel" && rideStage == 1)
+        }
+
+        // The player may use the station but never the train: walk straight at an open door and check they stay on the platform.
+        private IEnumerator BoardingTest()
+        {
+            Vector3 bay = train.Doors[0].bay.position;
+            Move(new Vector3(bay.x, bay.y + 0.05f, bay.z - 1.6f));
+            CharacterController cc = player.GetComponent<CharacterController>();
+            for (float t = 0f; t < 2f; t += Time.deltaTime)
             {
-                rideStage = 2;
-                Debug.Log($"[CityTest] in tunnel, playerOnBoard={train.CarriesPlayer(player.transform.position)} y={player.transform.position.y:F2}");
+                cc.Move((Vector3.forward * 3f + Vector3.down) * Time.deltaTime);
+                yield return null;
             }
+            Debug.Log(train.CarriesPlayer(player.transform.position)
+                ? "[CityTest] BOARDING FAILED: the player got into the train"
+                : $"[CityTest] BOARDING BLOCKED OK: player stays on the platform at z={player.transform.position.z:F2}");
         }
 
         private void Move(Vector3 position)
