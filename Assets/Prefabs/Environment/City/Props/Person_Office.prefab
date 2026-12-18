@@ -84,7 +84,7 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!1 &3370401277272955847
+--- !u!1 &6824229347712102361
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -92,9 +92,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 7879404451619675512}
-  - component: {fileID: 766890863239137053}
-  - component: {fileID: 7747994043278504029}
+  - component: {fileID: 4420313468343915082}
+  - component: {fileID: 472467040310132586}
+  - component: {fileID: 7222378026058306947}
   m_Layer: 0
   m_Name: Accessory
   m_TagString: Untagged
@@ -102,13 +102,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &7879404451619675512
+--- !u!4 &4420313468343915082
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3370401277272955847}
+  m_GameObject: {fileID: 6824229347712102361}
   serializedVersion: 2
   m_LocalRotation: {x: -0.0072023016, y: 3.6190134e-11, z: -2.4516617e-12, w: 0.9999741}
   m_LocalPosition: {x: 0.20833337, y: -0.3637953, z: 0.057329483}
@@ -117,21 +117,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3158194609070019363}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &766890863239137053
+--- !u!33 &472467040310132586
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3370401277272955847}
+  m_GameObject: {fileID: 6824229347712102361}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!23 &7747994043278504029
+--- !u!23 &7222378026058306947
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3370401277272955847}
+  m_GameObject: {fileID: 6824229347712102361}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -336,7 +336,7 @@ PrefabInstance:
       addedObject: {fileID: 2106515941352893431}
     - targetCorrespondingSourceObject: {fileID: -6519466639361109297, guid: 6a3c696313057da40ab5f5a459f37c05, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 7879404451619675512}
+      addedObject: {fileID: 4420313468343915082}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6a3c696313057da40ab5f5a459f37c05, type: 3}
 --- !u!4 &709496835752748551 stripped

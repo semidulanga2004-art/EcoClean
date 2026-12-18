@@ -247,7 +247,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &284288051
+--- !u!1001 &449446728
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -303,10 +303,10 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 251379663900480197, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 6612808350311604470, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6612808350311604470, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 2080390044544655748, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 4974236150238082956, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -315,7 +315,7 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2722203346003648371, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 5169908914752658390, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 3615843721840703805, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 3020711435744634910, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -327,10 +327,13 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1379753656647471960, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5303791699439629533, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 5637202492407687218, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1289069738669888525, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 9034080212287312604, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 5173570824400117706, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -342,7 +345,7 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 481117226045760090, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3866960240942266715, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 1709306678535755663, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 8614559142202928380, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -351,10 +354,13 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2479188318404273316, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8707952266806526753, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 5937050472848000851, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1891709056196964436, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 598478085830157386, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 1337407169555797371, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -372,13 +378,19 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3861741966653082141, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3903996181710833348, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 5069394481088817091, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 5002649800989092522, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2293457757957082415, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 7414247175441758155, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 4349270349009997902, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 6935545379326684310, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -390,10 +402,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2635507608054483037, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6315721082078353211, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 1628530447799398015, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7806057708929802992, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 7115217066891717212, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 1484851081956447620, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -402,7 +414,7 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6063585442091068881, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7115217066891717212, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 3206478234015723482, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: 01b65d677820a5b41b2b26611dd33b90, type: 3}
@@ -463,8 +475,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "WASD move  |  E pick up / sort  |  Right-drag to look  |  Cross at the
-    zebra crossings on the walk signal  |  Metro: stairs beside the plaza"
+  m_text: 'WASD move  |  E pick up / sort  |  Mouse to look (Esc frees cursor)  | 
+    Cross at the zebra crossings on the walk signal  |  Metro: stairs beside the
+    plaza'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 1284384474}
@@ -1236,7 +1249,6 @@ MonoBehaviour:
   mouseSensitivity: 0.12
   minimumVerticalAngle: -8
   maximumVerticalAngle: 65
-  freeLook: 1
   waterSurfaceClearance: 0.45
   followSmoothing: 0.15
   rotationSmoothing: 0.12
@@ -1370,4 +1382,4 @@ SceneRoots:
   - {fileID: 1533794309}
   - {fileID: 1615024348}
   - {fileID: 7868234}
-  - {fileID: 284288051}
+  - {fileID: 449446728}

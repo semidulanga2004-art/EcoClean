@@ -438,8 +438,8 @@ public static partial class EcoCityBuilder
         Cube("Bench", shelter.transform, new Vector3(0, .65f, -.45f), new Vector3(2.6f, .12f, .5f), wood);
         Cube("Sign pole", shelter.transform, new Vector3(2.7f, 1.8f, .9f), new Vector3(.15f, 3.6f, .15f), lampBody);
         Cube("Sign", shelter.transform, new Vector3(2.7f, 3.5f, .9f), new Vector3(1.2f, .75f, .1f), C("BusSign", .88f, .29f, .29f), false);
-        Label(shelter.transform, "BUS", new Vector3(2.7f, 3.5f, .83f), 180f, 4f, Color.white);
-        Label(shelter.transform, "BUS", new Vector3(2.7f, 3.5f, .97f), 0f, 4f, Color.white);
+        Label(shelter.transform, "BUS", new Vector3(2.7f, 3.5f, .83f), 0f, 4f, Color.white);
+        Label(shelter.transform, "BUS", new Vector3(2.7f, 3.5f, .97f), 180f, 4f, Color.white);
         Props["BusShelter"] = SavePrefab(shelter, PrefabRoot + "Props/BusShelter.prefab");
 
         MakeTrees();
@@ -936,7 +936,7 @@ public static partial class EcoCityBuilder
                     }
                     else if (tr.name == "Controls Hint" && go.TryGetComponent(out TMP_Text hint))
                     {
-                        hint.text = "WASD move  |  E pick up / sort  |  Right-drag to look  |  Cross at the zebra crossings on the walk signal  |  Metro: stairs beside the plaza";
+                        hint.text = "WASD move  |  E pick up / sort  |  Mouse to look (Esc frees cursor)  |  Cross at the zebra crossings on the walk signal  |  Metro: stairs beside the plaza";
                     }
                 }
             foreach (GameObject g in remove) if (g != null) Object.DestroyImmediate(g);
