@@ -439,6 +439,7 @@ public static partial class EcoCityBuilder
         Cube("Sign pole", shelter.transform, new Vector3(2.7f, 1.8f, .9f), new Vector3(.15f, 3.6f, .15f), lampBody);
         Cube("Sign", shelter.transform, new Vector3(2.7f, 3.5f, .9f), new Vector3(1.2f, .75f, .1f), C("BusSign", .88f, .29f, .29f), false);
         Label(shelter.transform, "BUS", new Vector3(2.7f, 3.5f, .83f), 180f, 4f, Color.white);
+        Label(shelter.transform, "BUS", new Vector3(2.7f, 3.5f, .97f), 0f, 4f, Color.white);
         Props["BusShelter"] = SavePrefab(shelter, PrefabRoot + "Props/BusShelter.prefab");
 
         MakeTrees();
@@ -912,8 +913,9 @@ public static partial class EcoCityBuilder
 
     private static void MakeScene()
     {
-        AssetDatabase.DeleteAsset(ScenePath);
-        if (!AssetDatabase.CopyAsset(BeachScenePath, ScenePath)) throw new Exception("Could not copy the Beach scene.");
+        // Overwrite the file instead of delete + copy, so City.unity keeps its GUID (Build Settings refer to it).
+        File.Copy(BeachScenePath, ScenePath, true);
+        AssetDatabase.ImportAsset(ScenePath, ImportAssetOptions.ForceUpdate);
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
         try
         {
@@ -928,12 +930,19 @@ public static partial class EcoCityBuilder
                         string srcPath = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(go));
                         if (srcPath.Contains("/Beach/")) remove.Add(go);
                     }
-                    else if (tr.name == "Boat Prompt" && !PrefabUtility.IsPartOfPrefabInstance(go))
+                    else if ((tr.name == "Boat Prompt" || tr.name == "Beach Gameplay Bootstrap") && !PrefabUtility.IsPartOfPrefabInstance(go))
                     {
                         remove.Add(go);
                     }
+                    else if (tr.name == "Controls Hint" && go.TryGetComponent(out TMP_Text hint))
+                    {
+                        hint.text = "WASD move  |  E pick up / sort  |  Right-drag to look  |  Cross at the zebra crossings on the walk signal  |  Metro: stairs beside the plaza";
+                    }
                 }
             foreach (GameObject g in remove) if (g != null) Object.DestroyImmediate(g);
+            // The Beach level clock lives on its camera; the City has no time limit.
+            foreach (GameObject root in scene.GetRootGameObjects())
+                foreach (EnvironmentTimer timer in root.GetComponentsInChildren<EnvironmentTimer>(true)) Object.DestroyImmediate(timer);
 
             GameObject level = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabRoot + "EcoCityLevel.prefab"), scene);
             PlayerMovement player = null;

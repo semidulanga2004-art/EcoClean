@@ -23,6 +23,33 @@ namespace EcoClean.Environment
             train = FindFirstObjectByType<SubwayTrain>();
             player = FindFirstObjectByType<PlayerMovement>();
             Debug.Log("[CityTest] started");
+            CheckSortingProps();
+        }
+
+        // The sorting level's bins and waste must stand in the open, not inside walls, rails, trees or the road.
+        private void CheckSortingProps()
+        {
+            Physics.SyncTransforms();
+            var props = new List<Component>();
+            props.AddRange(FindObjectsByType<SortingBin>(FindObjectsSortMode.None));
+            props.AddRange(FindObjectsByType<WasteItem>(FindObjectsSortMode.None));
+            int blocked = 0;
+            foreach (Component c in props)
+            {
+                Bounds b = c.GetComponent<Collider>().bounds;
+                Vector3 p = c.transform.position;
+                if (Mathf.Abs(p.x) < 4.6f || Mathf.Abs(p.z) < 4.6f) Report("road " + c.name, $"{c.name} is on the road at {p}");
+                // Skip the bottom 15 cm so the ground it rests on doesn't count.
+                Vector3 min = b.min + Vector3.up * .15f, size = b.max - min;
+                int n = Physics.OverlapBoxNonAlloc(min + size / 2f, size / 2f, hits, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    if (hits[i].GetComponentInParent<SortingBin>() || hits[i].GetComponentInParent<WasteItem>() || hits[i].GetComponentInParent<PlayerMovement>()) continue;
+                    blocked++;
+                    Report("prop " + c.name + hits[i].name, $"{c.name} overlaps {hits[i].name} ({hits[i].transform.parent?.name}) at {p}");
+                }
+            }
+            Debug.Log($"[CityTest] sorting props checked={props.Count} blocked={blocked}");
         }
 
         private void Update()

@@ -232,7 +232,8 @@ public sealed class SortingManager : MonoBehaviour
             gain = Resources.Load<AudioClip>("ScoreGain");
             loss = Resources.Load<AudioClip>("ScoreLoss");
             drop = Resources.Load<AudioClip>("BinDrop");
-            if (!beachLevel)
+            // The City has its own zoned ambience (street above, station below), so no flat loop there.
+            if (!beachLevel && !cityLevel)
             {
                 var loop = gameObject.AddComponent<AudioSource>();
                 loop.clip = Resources.Load<AudioClip>(cityLevel ? "CityAmbience" : "ParkAmbience");

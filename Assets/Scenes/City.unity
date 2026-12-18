@@ -463,9 +463,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "WASD move  \u2022  Mouse look (Esc frees cursor)  \u2022  Walk into rocks
-    to climb  \u2022  C dive / come up  \u2022  Space walk out at shore  \u2022 
-    Hold E boat"
+  m_text: "WASD move  |  E pick up / sort  |  Right-drag to look  |  Cross at the
+    zebra crossings on the walk signal  |  Metro: stairs beside the plaza"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 1284384474}
