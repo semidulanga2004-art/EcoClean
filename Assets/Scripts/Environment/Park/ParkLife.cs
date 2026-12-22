@@ -557,7 +557,7 @@ namespace EcoClean.Environment
         }
 
         // Sounds are synthesized once at start, so no audio assets are needed.
-        private static AudioClip MakeBark()
+        internal static AudioClip MakeBark()
         {
             const int rate = 22050;
             float length = .62f;
@@ -580,7 +580,7 @@ namespace EcoClean.Environment
             return Clip("Puppy bark", d, rate);
         }
 
-        private static AudioClip MakeChirp()
+        internal static AudioClip MakeChirp()
         {
             const int rate = 22050;
             float[] d = new float[(int)(rate * .42f)];
@@ -600,7 +600,7 @@ namespace EcoClean.Environment
             return Clip("Bird chirp", d, rate);
         }
 
-        private static AudioClip MakeFlap()
+        internal static AudioClip MakeFlap()
         {
             const int rate = 22050;
             float[] d = new float[(int)(rate * .5f)];
