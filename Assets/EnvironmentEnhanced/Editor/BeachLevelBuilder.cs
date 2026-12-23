@@ -104,7 +104,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
             SeaBed();
             Gulls();
             Clouds();
-            RetireOldVisuals(root, t => t.name == "BeachKiosk" || t.GetComponentInParent<WasteItem>(true) != null || t.IsChildOf(scenery)
+            RetireOldVisuals(root, t => t.name == "BeachKiosk" || t.GetComponentInParent<WasteItem>(true) != null || t.GetComponentInParent<FishSchool>(true) != null || t.IsChildOf(scenery)
                 || t.name.Contains("placement") || t.name == "PlayerSpawn" || t.name == "Boundaries");
         }
 
