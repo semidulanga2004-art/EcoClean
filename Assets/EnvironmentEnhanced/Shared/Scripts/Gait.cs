@@ -21,12 +21,13 @@ namespace EcoClean.Environment.Enhanced
         private Animator animator;
         private int current;
 
-        public void Bind(Animator target)
+        // fresh = false: only take over from another activity, without cutting to the idle pose.
+        public void Bind(Animator target, bool fresh = true)
         {
             animator = target;
             animator.applyRootMotion = false;
             current = Idle;
-            animator.Play(Idle, 0, UnityEngine.Random.value); // nobody moves in step
+            if (fresh) animator.Play(Idle, 0, UnityEngine.Random.value); // nobody moves in step
         }
 
         // resting: the state to use while standing still.

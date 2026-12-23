@@ -121,7 +121,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
         {
             var states = new List<(string, AnimationClip)> { ("Idle", Clip(PlayerClips + "Ch09_nonPBR@Idle.fbx")), ("Walk", Clip(PlayerClips + "Walking.fbx")) };
             foreach (string name in new[] { "SitIdle", "SitCup", "SitSip", "SitTalk", "TalkA", "TalkB", "Listen", "Laugh", "Run", "Kick", "Ready", "Cheer", "Swing",
-                "Bump", "SetBall", "Spike", "Serve", "KiteFly", "Chop", "Prepare", "Give", "SitEat", "LieBack", "LieFlat", "Phone", "Browse", "StandSip", "Wave" })
+                "Bump", "SetBall", "Spike", "Serve", "KiteFly", "Chop", "Prepare", "Give", "SitEat", "LieBack", "LieFlat", "Phone", "Browse", "StandSip", "Wave", "Drive" })
                 states.Add((name, Clip(PeopleClips, name)));
             AnimatorController controller = Controller("Person", true, new[] { "Idle", "Walk", "Run" }, states);
             CarryingArm(controller);
@@ -329,6 +329,31 @@ namespace EcoClean.Environment.Enhanced.EditorTools
             graph.Evaluate(0f);
             graph.Destroy();
             animator.cullingMode = culling;
+        }
+
+        // One frozen pose of the light model as a plain mesh, for people seen only through a vehicle's windows.
+        internal static Mesh Frozen(string person, string clip, float time, string path)
+        {
+            var g = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Shared + "Prefabs/People/" + person + ".prefab"));
+            g.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Pose(g.GetComponent<Animator>(), Clip(PeopleClips, clip), time);
+            var skin = g.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name.EndsWith("_LOD1"));
+            var mesh = new Mesh { name = Path.GetFileNameWithoutExtension(path) };
+            skin.BakeMesh(mesh, true);
+            Matrix4x4 m = skin.transform.localToWorldMatrix;
+            // Origin at the hips, so a seat position is all a vehicle needs.
+            Vector3 hips = g.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Hips).position;
+            mesh.vertices = mesh.vertices.Select(v => m.MultiplyPoint3x4(v) - hips).ToArray();
+            mesh.normals = mesh.normals.Select(n => m.MultiplyVector(n).normalized).ToArray();
+            mesh.tangents = null;
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            Object.DestroyImmediate(g);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (old == null) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
+            EditorUtility.CopySerialized(mesh, old);
+            return old;
         }
 
         // Speed at which the planted foot travels backwards, which is the only speed that does not slide.

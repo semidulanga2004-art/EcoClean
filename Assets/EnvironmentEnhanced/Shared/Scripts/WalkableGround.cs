@@ -13,7 +13,7 @@ namespace EcoClean.Environment.Enhanced
         [Tooltip("Baked area, relative to this object.")]
         [SerializeField] private Bounds area = new Bounds(Vector3.zero, new Vector3(50f, 10f, 50f));
 
-        private const int IgnoreRaycast = 2, UI = 5;
+        private const int IgnoreRaycast = 2, UI = 5, NotWalkable = 1;
         private NavMeshDataInstance instance;
 
         public NavMeshData Data { get => data; set => data = value; }
@@ -31,10 +31,13 @@ namespace EcoClean.Environment.Enhanced
         public static NavMeshData Build(Bounds area, params Transform[] ignore) => Build(area, 0.09f, ignore);
 
         // voxel: cell size of the survey. Larger is faster for wide levels; keep it under the 0.18 m step.
-        public static NavMeshData Build(Bounds area, float voxel, params Transform[] ignore)
+        public static NavMeshData Build(Bounds area, float voxel, params Transform[] ignore) => Build(area, voxel, 0.42f, null, ignore);
+
+        // radius: room kept to walls. closed: boxes where nobody may walk, such as a road beside its crossings.
+        public static NavMeshData Build(Bounds area, float voxel, float radius, Bounds[] closed, params Transform[] ignore)
         {
             NavMeshBuildSettings settings = NavMesh.GetSettingsByIndex(0);
-            settings.agentRadius = 0.42f; // room for a dog's nose as well
+            settings.agentRadius = radius; // the default leaves room for a dog's nose as well
             settings.agentHeight = 1.75f;
             settings.agentClimb = 0.18f;
             settings.agentSlope = 30f;
@@ -46,6 +49,9 @@ namespace EcoClean.Environment.Enhanced
             foreach (Transform t in ignore) markups.Add(new NavMeshBuildMarkup { root = t, ignoreFromBuild = true });
             NavMeshBuilder.CollectSources(area, ~((1 << IgnoreRaycast) | (1 << UI)), NavMeshCollectGeometry.RenderMeshes, 0,
                 markups, sources);
+            if (closed != null)
+                foreach (Bounds b in closed)
+                    sources.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.ModifierBox, transform = Matrix4x4.Translate(b.center), size = b.size, area = NotWalkable });
             return NavMeshBuilder.BuildNavMeshData(settings, sources, area, Vector3.zero, Quaternion.identity);
         }
 

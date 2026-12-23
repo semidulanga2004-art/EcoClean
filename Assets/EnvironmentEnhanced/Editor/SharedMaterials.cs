@@ -15,6 +15,27 @@ namespace EcoClean.Environment.Enhanced.EditorTools
                 m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "Textures/T_Env_Palette.png")));
             Make("M_Env_Sway", "EcoClean/Enhanced/Matte Paint Sway",
                 m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "Textures/T_Env_Palette.png")));
+            // Unity's own Simple Lit, because the City fades leaves in front of the camera through its transparency settings.
+            Make("M_Env_Leaves", "Universal Render Pipeline/Simple Lit", m =>
+            {
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "Textures/T_Env_Palette.png"));
+                m.SetFloat("_SpecularHighlights", 0f);
+                m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            });
+            Make("M_Env_Glass", "Universal Render Pipeline/Simple Lit", m =>
+            {
+                m.SetColor("_BaseColor", new Color(0.55f, 0.80f, 0.92f, 0.16f));
+                m.SetFloat("_Surface", 1f);
+                m.SetFloat("_BlendModePreserveSpecular", 0f); // otherwise the pane adds its full colour, like milk glass
+                m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.SetInt("_ZWrite", 0);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            });
+            Make("M_Env_Lamp", "Universal Render Pipeline/Unlit", null);
             Make("M_Env_Sea", "EcoClean/Enhanced/Stylized Sea", null);
             Make("M_Env_Sand", "EcoClean/Enhanced/Stylized Sand", null);
             Make("M_Env_Lawn", "EcoClean/Enhanced/Matte Paint", m =>

@@ -10,7 +10,7 @@ namespace EcoClean.Environment.Enhanced
     {
         private struct Walker
         {
-            public NavMeshAgent Agent;
+            public Transform Body;
             public float Radius;
         }
 
@@ -20,16 +20,27 @@ namespace EcoClean.Environment.Enhanced
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Clear() => Walkers.Clear();
 
-        public static void Enter(NavMeshAgent agent, float radius) => Walkers.Add(new Walker { Agent = agent, Radius = radius });
+        // Anybody who should be respected can enter; only those who call Keep are moved.
+        public static void Enter(Component who, float radius) => Walkers.Add(new Walker { Body = who.transform, Radius = radius });
 
-        public static void Leave(NavMeshAgent agent) => Walkers.RemoveAll(w => w.Agent == agent);
+        public static void Leave(Component who) => Walkers.RemoveAll(w => w.Body == null || (who != null && w.Body == who.transform));
+
+        // Nobody, the player included, stands or walks near this place.
+        public static bool Free(Vector3 place, float distance)
+        {
+            foreach (Walker w in Walkers)
+                if (w.Body != null && Away(place, w.Body.position, distance) != Vector3.zero) return false;
+            Transform player = PlayerObstacle.Player;
+            return player == null || Away(place, player.position, distance) == Vector3.zero;
+        }
 
         public static void Keep(NavMeshAgent agent, float radius, float dt)
         {
-            Vector3 here = agent.transform.position;
+            Transform me = agent.transform;
+            Vector3 here = me.position;
             Vector3 push = Vector3.zero;
             foreach (Walker other in Walkers)
-                if (other.Agent != agent) push += Away(here, other.Agent.transform.position, radius + other.Radius) * 0.5f;
+                if (other.Body != me && other.Body != null) push += Away(here, other.Body.position, radius + other.Radius) * 0.5f;
             Transform player = PlayerObstacle.Player;
             if (player != null) push += Away(here, player.position, radius + PlayerRadius);
             if (push != Vector3.zero) agent.Move(Vector3.ClampMagnitude(push, 3f * dt));
