@@ -4,6 +4,7 @@ Faceted low-poly parts, one shared palette texture (128 colour families x 8 shad
 Blender: Z up, models face -Y. In Unity that becomes Y up, facing +Z.
 """
 import bpy, bmesh, math, os, random, colorsys, io, contextlib
+import numpy as np
 from mathutils import Vector, Matrix, Euler, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,6 +36,15 @@ FAMILIES = [
     ("cloth_red", "C9483C"), ("cloth_mustard", "E0A52E"), ("cloth_green", "4F8F5B"), ("cloth_teal", "2F8C8C"),
     ("cloth_plum", "7B4468"), ("cloth_coral", "EF7F61"), ("cloth_grey", "8C9299"), ("cloth_charcoal", "3B4048"),
     ("leather", "7B4A2A"),
+    # beach and sea
+    ("sand_wet", "B98F57"), ("sand_pale", "F0CF86"), ("palm", "5E9B2C"), ("palm_dry", "B89A4E"), ("dune_grass", "9DB552"), ("coconut", "7A4B28"), ("thambili", "F29A2E"),
+    ("kelp", "5E7F2A"), ("seaweed", "2F8F56"), ("coral_pink", "F2718F"), ("coral_orange", "FF8A45"), ("coral_violet", "9A68DA"), ("coral_cyan", "48CFD2"), ("coral_red", "D93A48"),
+    ("coral_yellow", "F0D55A"), ("urchin", "3A2350"), ("shell", "F7E3CD"), ("shell_pink", "F6B7B4"), ("canvas_blue", "2E80D9"), ("canvas_teal", "26B0B4"), ("canvas_red", "E2453B"),
+    ("canvas_green", "43AE72"), ("canvas_orange", "FB8B36"), ("canvas_yellow", "FBCB3C"),
+    # city
+    ("asphalt", "4A4E57"), ("asphalt_new", "5C616B"), ("kerb", "C9C5BB"), ("tile_warm", "DCC9A6"), ("tile_grey", "A9ADB2"), ("wall_peach", "F0A77F"), ("wall_mint", "9CCDAE"),
+    ("wall_lilac", "B9A0D6"), ("wall_butter", "F2D385"), ("wall_sky", "8FBFE0"), ("wall_rose", "E39AA6"), ("wall_brick", "C06A4C"), ("wall_stone", "D8CFBE"), ("wall_slate", "7D8CA0"),
+    ("window", "4F86A8"), ("window_lit", "FBE3A0"), ("signal_red", "E5312B"), ("signal_off", "33363B"),
 ]
 IDX = {n: i for i, (n, _) in enumerate(FAMILIES)}
 VALUE = [0.46, 0.60, 0.74, 0.88, 1.0, 1.10, 1.20, 1.30]
@@ -249,6 +259,19 @@ class Kit:
             self.paint(f, col, shade + light * f.normal.z, jitter)
         return faces
 
+    def text(self, words, c, height, col, shade=5, width=None, yaw=0.0, pitch=0.0, weight=.018, detail=2):
+        """Flat painted lettering facing -Y, centred on c. width squeezes long words to fit. yaw turns it like a model."""
+        cu = bpy.data.curves.new("words", "FONT"); cu.body = words; cu.align_x = "CENTER"; cu.align_y = "TOP_BASELINE"; cu.size = 1; cu.resolution_u = detail; cu.offset = weight; cu.fill_mode = "FRONT"
+        ob = bpy.data.objects.new("words", cu); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        t = bmesh.new(); t.from_mesh(me); bpy.data.objects.remove(ob, do_unlink=True); bpy.data.curves.remove(cu); bpy.data.meshes.remove(me)
+        bmesh.ops.dissolve_limit(t, angle_limit=math.radians(3), verts=t.verts, edges=t.edges); bmesh.ops.triangulate(t, faces=t.faces)
+        xs = [v.co.x for v in t.verts]; mx, my = (min(xs) + max(xs)) / 2, .345; s = height / .69      # height of a capital letter
+        sx = min(s, width / (max(xs) - min(xs))) if width else s
+        for v in t.verts: v.co = Vector(((v.co.x - mx) * sx, (v.co.y - my) * s, 0))
+        M = Matrix.Translation(c) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Rotation(math.radians(90 - pitch), 4, "X")
+        return self.add_bm(t, col, shade, 0, None, M)
+
     # ---- output
     def finish(self, name, collection=None, triangulate=True, fix_normals=False):
         bm = self.bm
@@ -304,6 +327,57 @@ def lod(ob, ratio, suffix="_LOD1"):
     for m in ob.data.materials: me.materials.append(m)
     o = bpy.data.objects.new(base + suffix, me); bpy.context.scene.collection.objects.link(o)
     return o
+
+
+def swaying(ob, weight):
+    """Marks a model for the swaying plant material. weight(co) 0..1 says how far a point follows the wind or current."""
+    c = ob.data.color_attributes.get("Col") or ob.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    for v in ob.data.vertices: c.data[v.index].color = (max(0, min(1, weight(v.co))), 0, 0, 1)
+    ob.data.color_attributes.active_color = c
+    m = bpy.data.materials.get("M_Env_Sway")
+    if not m: m = palette_material().copy(); m.name = "M_Env_Sway"
+    ob.data.materials.clear(); ob.data.materials.append(m)
+    return ob
+
+
+class Template:
+    """A finished model as plain arrays, for scattering many copies into one mesh."""
+
+    def __init__(self, ob, keep=False):
+        me = ob.data; me.calc_loop_triangles(); t = me.loop_triangles
+        n = len(me.vertices); self.co = np.empty(n * 3, np.float32); me.vertices.foreach_get("co", self.co); self.co = self.co.reshape(-1, 3)
+        self.tri = np.empty(len(t) * 3, np.int32); t.foreach_get("vertices", self.tri)
+        loops = np.empty(len(t) * 3, np.int32); t.foreach_get("loops", loops)
+        uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get("uv", uv); self.uv = uv.reshape(-1, 2)[loops]
+        col = me.color_attributes.get("Col")
+        self.w = np.zeros(n, np.float32)
+        if col: c = np.empty(n * 4, np.float32); col.data.foreach_get("color", c); self.w = c.reshape(-1, 4)[:, 0].copy()
+        if not keep: bpy.data.objects.remove(ob, do_unlink=True)
+
+
+def scatter(name, items, sway=False):
+    """One mesh from many copies: items are (Template, 4x4 matrix)."""
+    co, tri, uv, w, base = [], [], [], [], 0
+    for t, M in items:
+        M = np.array(M, np.float32); co.append(t.co @ M[:3, :3].T + M[:3, 3]); tri.append(t.tri + base); uv.append(t.uv); w.append(t.w); base += len(t.co)
+    co, tri, uv, w = np.concatenate(co), np.concatenate(tri), np.concatenate(uv), np.concatenate(w)
+    old = bpy.data.objects.get(name)
+    if old: bpy.data.objects.remove(old, do_unlink=True)
+    me = bpy.data.meshes.new(name); nf = len(tri) // 3
+    me.vertices.add(len(co)); me.vertices.foreach_set("co", co.ravel()); me.loops.add(len(tri)); me.loops.foreach_set("vertex_index", tri)
+    me.polygons.add(nf); me.polygons.foreach_set("loop_start", np.arange(nf, dtype=np.int32) * 3)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.ravel()); me.update(calc_edges=True); me.validate()
+    me.polygons.foreach_set("use_smooth", np.zeros(nf, bool))
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); me.materials.append(palette_material())
+    if sway:
+        swaying(ob, lambda c: 0); rgba = np.zeros((len(co), 4), np.float32); rgba[:, 0] = w; rgba[:, 3] = 1; me.color_attributes["Col"].data.foreach_set("color", rgba.ravel())
+    return ob
+
+
+def unity(pos, yaw=0.0, scale=1.0, tilt=(0, 0)):
+    """Matrix for a place given in Unity metres and degrees."""
+    s = scale if isinstance(scale, (tuple, list)) else (scale,) * 3
+    return Matrix.Translation((-pos[0], -pos[2], pos[1])) @ Matrix.Rotation(-math.radians(yaw), 4, "Z") @ Euler((math.radians(tilt[0]), math.radians(tilt[1]), 0)).to_matrix().to_4x4() @ Matrix.Diagonal((*s, 1))
 
 
 def stats(ob):

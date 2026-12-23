@@ -229,6 +229,110 @@ def build():
         for s, q in (("Left", 1), ("Right", -1)):
             r.legs(s, 84 + 6 * f, 46 - 40 * f, 12 * f, 3); h = r.pos("Hips"); r.reach(s, Vector((q * .400, h.y - .09, h.z + .40)), (q * .3, .7, -.8), Vector((-q * .2, -.5, .85)), Vector((-q * .9, .2, .3))); r.grip(s, .95)
     clip(r, "Swing", 60, swing)
+
+    # ---- beach and city
+    def both(r, y, z, w, thumb=(0, 0, 1), fwd=(0, -1, 0), elbow=(.8, .4, -.7)):
+        for s, q in (("Left", 1), ("Right", -1)): r.reach(s, Vector((q * w, y, z)), (q * elbow[0], elbow[1], elbow[2]), Vector(fwd), Vector((-q * abs(thumb[0]) if thumb[0] else 0, thumb[1], thumb[2])))
+
+    def bump(r, u):
+        """Forearm pass. Contact at 0.42."""
+        d = ramp(u, .0, .30, .34, .48); up = ramp(u, .32, .48, .62, .95); r.move = Vector((0, -.02 * d, -.10 * d + .02 * up)); r.W["Hips"] = rx(16 * d + 4); spine(r, 14 * d - 4 * up); r.turn("Head", rx(-22 * d - 16 * up))
+        for s in ("Left", "Right"): r.legs(s, 34 * d + 10, 58 * d + 14, 12 * d, 10)
+        c = r.pos("Spine2"); k = max(d * .75, up); z = c.z - .30 + .20 * up
+        both(r, c.y - .36 + .04 * (1 - k), z, .035 + .12 * (1 - k), (0, -.4, .9), (0, -.92, -.25 + .3 * up), (.5, .2, -.9)); r.grip("Left", .3); r.grip("Right", .3)
+    clip(r, "Bump", 33, bump, 1)
+
+    def set_ball(r, u):
+        """Overhead pass. Contact at 0.42."""
+        d = ramp(u, .0, .28, .32, .46); up = ramp(u, .32, .46, .60, .95); r.move = Vector((0, 0, -.06 * d + .05 * up)); spine(r, 2 - 6 * up); r.turn("Head", rx(-24 * max(d, up)))
+        for s in ("Left", "Right"): r.legs(s, 22 * d + 6, 40 * d + 8 - 4 * up, 8 * d - 16 * up, 8)
+        h = r.pos("Head"); k = max(d, up); z = h.z + (-.35 + .72 * k) + .16 * up
+        both(r, h.y - .30 - .04 * up, z, .20 - .05 * k, (.6, .6, .3), (0, -.15, 1) if k > .4 else (0, -.7, .7), (.9, -.2, -.5)); r.grip("Left", .15); r.grip("Right", .15)
+    clip(r, "SetBall", 33, set_ball, 1)
+
+    def spike(r, u):
+        """Jump and hit. Contact at 0.50."""
+        c = ramp(u, .0, .18, .22, .34); j = max(0, math.sin(math.pi * max(0, min(1, (u - .28) / .44)))); w = ramp(u, .16, .36, .42, .52); hit = ramp(u, .42, .52, .58, .80); land = ramp(u, .70, .78, .82, .98)
+        r.move = Vector((0, -.03 * hit, -.11 * c + .42 * j - .07 * land)); r.W["Hips"] = rx(12 * c - 10 * w + 14 * hit) @ rz(-16 * w + 10 * hit); spine(r, 12 * c - 20 * w + 22 * hit, -22 * w + 16 * hit); r.turn("Head", rx(-18 * w - 6 * hit))
+        for s in ("Left", "Right"): r.legs(s, 34 * (c + land) - 14 * w + 16 * hit, 60 * (c + land) + 58 * w + 6, 10 * c - 26 * j, 7)
+        p = r.pos("Spine2"); r.reach("Left", p + Vector((.20, -.24 + .10 * hit, .02 + .42 * w - .20 * hit)), (1, .2, -.4), Vector((.1, -.5, .8 * w + .1)), Vector((-.4, -.3, .8))); q = p + Vector((-.24, .10, .30)) * w + Vector((-.12, -.30, .44)) * hit * (1 - ramp(u, .54, .64, 2, 3)) + Vector((-.16, -.34, -.10)) * ramp(u, .54, .66, .80, .98) + Vector((-.22, .06, -.22)) * max(0, 1 - w - hit - ramp(u, .54, .66, .80, .98))
+        r.reach("Right", q, (-1, .5, .2 if w > .4 else -.6), None if False else (q - p).normalized() if hit > .3 else Vector((0, -.4, .9)), Vector((.6, -.5, .3))); r.grip("Left", .2); r.grip("Right", .1)
+    clip(r, "Spike", 42, spike, 1)
+
+    def serve(r, u):
+        """Underhand serve. Contact at 0.52."""
+        b = ramp(u, .10, .34, .38, .54); f = ramp(u, .40, .54, .64, .95); r.move = Vector((0, -.05 * f, -.04 * b)); r.W["Hips"] = rx(8 * b) @ rz(-14 * b + 8 * f); spine(r, 10 * b - 4 * f, -12 * b + 14 * f); r.turn("Head", rx(-6 - 10 * f) @ rz(8 * b))
+        r.legs("Left", 24 + 6 * f, 26 + 8 * b, 4, 5); r.legs("Right", -6 - 10 * f + 6 * b, 20 + 10 * b, -14 * f, 5); c = r.pos("Spine2")
+        r.reach("Left", c + Vector((.02, -.30, -.16 - .10 * f)), (.8, .3, -.8), Vector((-.3, -1, 0)), Vector((0, .2, 1))); r.turn("RightArm", rx(-(-58 * b + 78 * f)) @ ry(-(90 - 10))); r.turn("RightForeArm", rz(14)); r.grip("Left", .15); r.grip("Right", .8)
+    clip(r, "Serve", 40, serve, 1)
+
+    def kite_fly(r, u):
+        """Holding a kite string: leaning back, eyes up, small tugs."""
+        g = max(0, osc(u, 3)) ** 3; r.move = Vector((.015 * osc(u, 1), .02, -.02 - .01 * g)); r.W["Hips"] = rx(-5 - 2 * g); spine(r, -5 - 3 * g, 4 * osc(u, 1)); r.turn("Head", rx(-22 + 3 * osc(u, 2)) @ rz(7 * osc(u, 1, .2)))
+        r.legs("Left", 18 + 3 * g, 20 + 6 * g, 4, 8); r.legs("Right", -4, 14 + 4 * g, 4, 10); c = r.pos("Spine2")
+        r.reach("Right", c + Vector((-.05, -.32 + .07 * g, .13 - .05 * g + .02 * osc(u, 2))), (-1, .2, -.8), Vector((.15, -.8, .5)), Vector((.3, 0, 1))); r.reach("Left", c + Vector((.06, -.24 + .03 * g, -.03)), (1, .3, -.8), Vector((-.35, -.9, .2)), Vector((-.2, .1, 1))); r.grip("Left", .75); r.grip("Right", .75)
+    clip(r, "KiteFly", 120, kite_fly)
+
+    def counter(r, u):
+        r.move = Vector((.012 * osc(u, 1), -.01, -.004)); r.W["Hips"] = rx(3); spine(r, 11 + 1.5 * osc(u, 2), 5 * osc(u, 1)); r.turn("Head", rx(16) @ rz(6 * osc(u, 1, .2)))
+        for s in ("Left", "Right"): r.legs(s, 4, 6, 0, 7)
+
+    def chop(r, u):
+        """Two flat blades going up and down in turn on the griddle."""
+        counter(r, u); c = r.pos("Spine2")
+        for s, q, ph in (("Left", 1, 0), ("Right", -1, .5)):
+            b = abs(math.sin(math.pi * (u * 8 + ph))); r.reach(s, c + Vector((q * (.085 + .02 * osc(u, 1)) + .05 * osc(u, 2), -.27, -.09 + .10 * b)), (q, .4, -.4), Vector((-q * .25, -.8, -.45)), Vector((-q * .5, -.4, .75))); r.grip(s, .8)
+    clip(r, "Chop", 60, chop, 1)
+
+    def prepare(r, u):
+        """Hands busy on the counter: filling, wiping, arranging."""
+        counter(r, u); c = r.pos("Spine2")
+        for s, q, ph in (("Left", 1, 0), ("Right", -1, .35)): a = TAU * (u * 2 + ph); r.reach(s, c + Vector((q * .12 + .05 * math.cos(a), -.26 - .05 * math.sin(a), -.08 + .03 * max(0, math.sin(a * 2)))), (q, .4, -.5), Vector((-q * .3, -.9, -.25)), Vector((-q * .6, -.2, .7))); r.grip(s, .45)
+    clip(r, "Prepare", 90, prepare)
+
+    def give(r, u):
+        """Reach out over the counter with the right hand and come back. Fully out from 0.40 to 0.60."""
+        k = ramp(u, .08, .38, .62, .92); stand(r, u, .2); spine(r, 9 * k, 8 * k); r.turn("Head", rx(4 * k)); relaxed_arm(r, "Left", 3, 11, 20); c = r.pos("Spine2")
+        a = c + Vector((-.20, -.05, -.22)); b = c + Vector((-.05, -.40, .02)); r.reach("Right", a.lerp(b, k), (-1, .3, -.7), Vector((.05, -1, .05)), Vector((.25, 0, 1))); r.grip("Right", .5)
+    clip(r, "Give", 54, give)
+
+    def sit_eat(r, u):
+        """At a table: from the plate to the mouth and back, twice, with a short look around."""
+        br = osc(u, 2); sit_base(r, u, br); k = ramp(u, .06, .16, .22, .32) + ramp(u, .46, .56, .62, .72); spine(r, 7 - 3 * k); r.turn("Head", rx(8 - 10 * k) @ rz(16 * ramp(u, .74, .82, .90, .99))); c = r.pos("Spine2"); h = r.pos("Head"); hw = r.world("Head")
+        plate = c + Vector((-.06, -.27, -.13)); lips = h + hw @ Vector((-.06, -.36, .055)); r.reach("Right", plate.lerp(lips, k), (-1, .2, -.6), Vector((.6, -.6, .35 * k - .1)), Vector((.2, 0, 1))); r.grip("Right", .6)
+        r.reach("Left", c + Vector((.13, -.24, -.14)), (1, .3, -.5), Vector((-.5, -.9, -.05)), Vector((0, 0, 1))); r.grip("Left", .2)
+    clip(r, "SitEat", 150, sit_eat)
+
+    def lie(r, u, recline):
+        br = osc(u, 2); r.W["Hips"] = rx(-88 + recline * .30); spine(r, recline * .70 + .8 * br); r.turn("Neck", rx(8)); r.turn("Head", rx(6 if recline else 2) @ rz(14 * osc(u, 1)))
+        r.legs("Left", 34 + 2 * br if recline else 2, 58 if recline else 3, -12, 4); r.legs("Right", 2, 3, -14, 5)
+        h = r.pos("Head"); w = r.world("Head"); r.reach("Right", h + w @ Vector((-.13, .13, .10)), (-1, .1, .1), w @ Vector((.9, .2, .3)), w @ Vector((0, 0, 1))); s = r.pos("Spine"); q = r.world("Spine"); r.reach("Left", s + q @ Vector((.05, -.150, .02)), (1, .2, 0), q @ Vector((-.9, -.1, .1)), q @ Vector((0, -.2, 1))); r.grip("Left", .15); r.grip("Right", .2)
+    clip(r, "LieBack", 180, lambda r, u: lie(r, u, 30), 3)
+    clip(r, "LieFlat", 180, lambda r, u: lie(r, u, 0), 3)
+
+    def phone(r, u):
+        """Reading a phone, scrolling with the thumb, looking up now and then."""
+        stand(r, u, .8); up = ramp(u, .62, .68, .78, .85); r.turn("Neck", rx(10 * (1 - up))); r.turn("Head", rx(18 * (1 - up)) @ rz(20 * up)); relaxed_arm(r, "Left", 2, 11, 22); c = r.pos("Spine2")
+        r.reach("Right", c + Vector((-.055, -.235, .02 + .006 * osc(u, 5))), (-1, .2, -.9), Vector((.45, -.45, .75)), Vector((-.85, 0, .5))); r.grip("Right", .55, .5 + .5 * max(0, osc(u, 6)))
+    clip(r, "Phone", 180, phone, 3)
+
+    def browse(r, u):
+        """Looking into a shop window with a hand at the chin."""
+        stand(r, u, .9); r.turn("Head", rz(24 * osc(u, 1)) @ rx(6 * osc(u, 2, .1)) @ ry(5 * osc(u, 1, .3))); h = r.pos("Head"); w = r.world("Head"); c = r.pos("Spine2"); r.reach("Right", h + w @ Vector((-.05, -.335, -.035)), (-.6, .1, -1), Vector((.35, .1, .9)), Vector((-.8, 0, .4))); r.reach("Left", c + Vector((-.04, -.19, -.12)), (1, .2, -.6), Vector((-1, -.2, .1)), Vector((0, -.1, 1))); r.grip("Right", .55); r.grip("Left", .3)
+    clip(r, "Browse", 180, browse, 3)
+
+    def stand_sip(r, u):
+        k = ramp(u, .22, .36, .56, .72); stand(r, u, .7); r.turn("Head", rx(-7 * k) @ rz(12 * osc(u, 1) * (1 - k))); relaxed_arm(r, "Left", 2, 11, 20); cup_hand(r, k, osc(u, 2))
+    clip(r, "StandSip", 150, stand_sip)
+
+    def wave(r, u):
+        k = ramp(u, .05, .22, .78, .95); stand(r, u, .3); r.turn("Head", ry(-5 * k)); relaxed_arm(r, "Left", 2, 11, 20); h = r.pos("Head"); a = r.pos("Spine2") + Vector((-.20, -.06, -.24)); b = h + Vector((-.32 + .07 * osc(u, 4), -.10, .16)); r.reach("Right", a.lerp(b, k), (-1, .1, -.6), Vector((.12 * osc(u, 4), -.15, 1)) if k > .4 else Vector((0, -.5, -.8)), Vector((.9, 0, .2))); r.grip("Right", .05)
+    clip(r, "Wave", 72, wave, 2)
+
+    def carry(r, u):
+        """Upper body for carrying food while walking; Unity plays it on the arms only."""
+        c = r.pos("Spine2"); r.reach("Right", c + Vector((-.055, -.25, -.075 + .006 * osc(u, 2))), (-1, .2, -.9), Vector((.45, -.85, .05)), Vector((.1, 0, 1))); r.grip("Right", .5); relaxed_arm(r, "Left", 6 * osc(u, 1), 11, 22)
+    clip(r, "Carry", 32, carry)
     return r
 
 

@@ -172,6 +172,7 @@ LOOKS = {
     "Bird_Sparrow": dict(back="8A5C38", belly="E6D6BC", face="6E4527", neck="2C2420", wing="7A4E2E", tip="4A3020", bar=True, bill="4A4038", leg="B98A5E", beak=.7, plump=1.05, size=.62),
     "Bird_Robin": dict(back="6F6250", belly="F0E6D6", face="E2642E", neck="E2642E", wing="6A5D4C", tip="4E4538", bill="4A4038", leg="8A5C38", beak=.7, plump=1.15, size=.60),
     "Bird_Blue": dict(back="3E7FC1", belly="F1ECDD", face="3E7FC1", neck="F0B23A", wing="2F67A6", tip="1F3F66", bar=True, bill="3A3A3E", leg="5A5A62", beak=.7, plump=1.0, size=.62),
+    "Bird_Gull": dict(back="F4F3EE", belly="FBFAF6", face="F6F5F0", wing="A9B1BA", tip="2C3138", bill="F2A72E", leg="EF8A3C", beak=1.25, plump=1.05, size=1.45),
 }
 
 

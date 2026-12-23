@@ -166,7 +166,20 @@ def paint_body(look):
     c = np.broadcast_to(hexrgb(look["jacket"]), d.shape).copy()
     if look.get("sleeves"): c[np.isin(isl, SLEEVES)] = hexrgb(look["sleeves"])
     if look.get("jacket_paint"): c = look["jacket_paint"](c, pos, isl)
+    if look.get("floral"):                              # holiday shirt: scattered blossoms
+        fl = [hexrgb(h) for h in look["floral"]]; g = np.floor(pos[..., [0, 2]] / .062 + (pos[..., 1:2] > .02) * .5); f = pos[..., [0, 2]] / .062 + (pos[..., 1:2] > .02) * .5 - g
+        r1, r2 = [np.modf(np.abs(np.sin(g[..., 0] * a + g[..., 1] * b) * 4373.7))[0] for a, b in ((12.9, 78.2), (39.3, 11.1))]
+        dx, dy = f[..., 0] - .5 - (r1 - .5) * .3, f[..., 1] - .5 - (r2 - .5) * .3; rad = np.hypot(dx, dy); petal = .33 + .10 * np.cos(5 * np.arctan2(dy, dx))
+        for i, h in enumerate(fl): c[(rad < petal) & (np.floor(r1 * len(fl)) == i)] = h
+        c[rad < .10] = hexrgb("F7CF3A")
+    if look.get("panel"):                               # one coloured band across the chest
+        c[(z > .74) & (z < .80) & (isl == JACKET)] = hexrgb(look["panel"])
     tint(top, c, .36, .16, 1.35)
+    if look.get("short_sleeves"):
+        bare = np.isin(isl, SLEEVES) & (np.abs(pos[..., 0]) > .262)
+        out[bare] = (hexrgb(look["skin"]) * np.clip(lum / .36, .90, 1.06)[..., None])[bare]
+        cuff = np.isin(isl, SLEEVES) & (np.abs(np.abs(pos[..., 0]) - .258) < .010)
+        out[cuff] = np.clip(hexrgb(look.get("sleeves", look["jacket"])) * .72, 0, 1)
     lower = np.isin(isl, (SHORTS, SHORTS_BACK))
     shirt = (isl == SHORTS) & (sat < .10) & (z > .585) & (lum > .35)
     metal = lower & (d[..., 0] > d[..., 2] * 1.6) & (lum > .3)
@@ -450,6 +463,49 @@ def add_beanie(x, colour, trim):
     x.clay("pompom", c, flat_paint(trim), ratio=.35)
 
 
+def add_sunhat(x, colour, band, tail=None, hair="5A3A22"):
+    """Straw hat with a wide soft brim, worn high enough to keep the eyes free. tail adds hair down the back."""
+    c = Clay((-.36, -.40, 1.28), (.36, .32, 1.86))
+    c.add(c.ellipsoid(SKULL_C + np.array([0, .004, .012]), SKULL_R + np.array([.016, .018, .016])), .001)
+    c.cut(c.p[..., 2] - 1.375 + .10 * (c.p[..., 1] + .05), .01)
+    weave = lambda p, n: np.clip(hexrgb(colour) * (1 + .07 * np.sin(p[..., 2] * 260) + .05 * np.sin(np.arctan2(p[..., 0], p[..., 1] + .05) * 60))[..., None], 0, 1)
+    x.clay("hat", c, weave, ratio=.14)
+    n = 28; rows = []
+    for r, dz in ((.262, .0), (.33, .004), (.41, -.012), (.445, -.030), (.41, -.026), (.33, -.012), (.262, -.018)):
+        rows.append([(math.sin(2 * math.pi * i / n) * r, -.050 - math.cos(2 * math.pi * i / n) * r * .97, 1.392 + dz + .030 * math.cos(2 * math.pi * i / n) + .010 * math.sin(4 * math.pi * i / n)) for i in range(n)])
+    v = [p for r in rows for p in r]; f = [[a * n + i, a * n + (i + 1) % n, ((a + 1) % 7) * n + (i + 1) % n, ((a + 1) % 7) * n + i] for a in range(7) for i in range(n)]
+    x.add("brim", v, f, weave, HEADB)
+    x.tube("band", [(math.sin(2 * math.pi * i / 20) * .272, -.050 - math.cos(2 * math.pi * i / 20) * .262, 1.415 + .024 * math.cos(2 * math.pi * i / 20)) for i in range(20)], [(.012, .030)] * 20, flat_paint(band), sides=6, closed=True)
+    fn, kw = STYLES["short"]; c = scalp(**kw); fn(c); c.cut(1.395 - c.p[..., 2], .01); x.clay("hair", c, hair_paint(hair), ratio=.10)
+    if tail:
+        c = Clay((-.30, -.10, .86), (.30, .30, 1.48))
+        for s in (-1, 0, 1): c.add(c.lock([(s * .13, .120, 1.44), (s * .15, .185, 1.28), (s * .13, .190, 1.10), (s * .10, .165, .96)], [.075, .085, .070, .030]), .03)
+        for s in (-1, 1): c.add(c.lock([(s * .205, -.02, 1.42), (s * .245, .02, 1.26), (s * .225, .05, 1.10)], [.045, .055, .022]), .03)
+        x.clay("tail", c, hair_paint(hair), ratio=.10)
+
+
+def add_apron(x, colour, trim):
+    """Work apron: bib and skirt in one curved panel with a pocket, straps and a bow at the back."""
+    rows = [(.90, .080, .110), (.82, .098, .118), (.74, .130, .126), (.66, .152, .132), (.60, .160, .136), (.50, .176, .150), (.42, .186, .158)]; n = 12; v = []; m = n + 1
+    for z, rx, ry in rows:
+        half = 1.05 if z > .78 else 1.30
+        for i in range(m): a = -half + 2 * half * i / n; v.append((math.sin(a) * rx, -math.cos(a) * ry - .004, z))
+    k = len(v); v += [(p[0] * .955, p[1] * .955, p[2]) for p in v]
+    f = [[a * m + i, (a + 1) * m + i, (a + 1) * m + i + 1, a * m + i + 1] for a in range(len(rows) - 1) for i in range(n)]; f += [[q + k for q in g[::-1]] for g in f]
+    edge = [i for i in range(m)] + [(a + 1) * m - 1 for a in range(1, len(rows))] + [(len(rows) - 1) * m + i for i in range(n - 1, -1, -1)] + [a * m for a in range(len(rows) - 2, 0, -1)]
+    f += [[p, q, q + k, p + k] for p, q in zip(edge, edge[1:] + edge[:1])]
+    base, tr = hexrgb(colour), hexrgb(trim)
+    def paint(p, nr):
+        pocket = (p[..., 2] < .565) & (p[..., 2] > .475) & (np.abs(p[..., 0]) < .085); hem = (p[..., 2] < .432) | (pocket & (p[..., 2] > .553))
+        return np.clip(np.where(hem[..., None], tr, base * np.where(pocket, .86, 1)[..., None]) * (1 + .05 * fbm(p, 26))[..., None], 0, 1)
+    def w(co):
+        t = max(0., min(1., (.60 - co.z) / .20)) * .55; l = max(0., min(1., .5 + co.x / .16)); u = max(0., min(1., (co.z - .66) / .16))
+        return {P + "Hips": (1 - t) * (1 - u), P + "Spine1": (1 - t) * u, P + "LeftUpLeg": t * l, P + "RightUpLeg": t * (1 - l)}
+    x.add("apron", v, f, paint, w, zone=ZONE_LEGS, smooth=True)
+    for s in (-1, 1): x.tube("strap%d" % s, [(s * .062, -.112, .895), (s * .080, -.070, .962), (s * .072, .020, .985), (s * .040, .062, .930)], [(.013, .006)] * 4, flat_paint(trim), weight=P + "Spine2", sides=5, zone=ZONE_LEGS)
+    x.tube("tie", [(math.sin(a) * .158, -math.cos(a) * .134, .655) for a in [1.2 + (2 * math.pi - 2.4) * i / 10 for i in range(11)]], [(.012, .007)] * 11, flat_paint(trim), weight=P + "Hips", sides=5, zone=ZONE_LEGS)
+
+
 def leg_weights(co):
     """Trousers and skirts: hips at the waist, then thigh, then shin."""
     side = "Left" if co.x > 0 else "Right"
@@ -567,6 +623,7 @@ def build(name, look, folder):
     x = Extras()
     if not hat:
         if look.get("beanie"): add_beanie(x, look["beanie"], look.get("beanie_trim", "F1EEE2"))
+        elif look.get("sunhat"): add_sunhat(x, look["sunhat"], look.get("hat_band", "C9483C"), look.get("tail"), look["hair"])
         else: add_hair(x, look)
         if look.get("style") == "balding": add_crown(x, ob, look)
         if look.get("beard"): add_beard(x, look)
@@ -575,6 +632,7 @@ def build(name, look, folder):
         if look.get("pack"): add_backpack(x, look)
     if look.get("bottom") == "trousers": add_trousers(x, look)
     if look.get("bottom") == "skirt": add_skirt(x, look)
+    if look.get("apron"): add_apron(x, look["apron"], look.get("apron_trim", "F1EEE2"))
 
     # textures
     img, used = paint_body(look)
@@ -677,6 +735,13 @@ def shape(ob, arm, look):
     """Age and build: overall height, wider middle, head size."""
     size, girth, head = look.get("size", 1.0), look.get("girth", 0.0), look.get("head", 1.0)
     hz = 1.02
+    if look.get("short_sleeves"):                        # bare forearms are slimmer than the jacket sleeve they are made from
+        for v in ob.data.vertices:
+            c = v.co; x = abs(c.x)
+            if x < .268 or x > .515 or c.z < .80 or c.z > 1.0: continue
+            z0 = .915 - .015 * min(1, (x - .09) / .235) + .021 * max(0, (x - .325) / .213) - .003; r = math.hypot(c.y, c.z - z0)
+            k = .72 if x < .490 else min(1, .024 / max(r, 1e-5))
+            c.y *= k; c.z = z0 + (c.z - z0) * k; v.co = c
     for v in ob.data.vertices:
         c = v.co
         if girth and .30 < c.z < 1.0 and abs(c.x) < .26:
@@ -764,4 +829,33 @@ LOOKS = {
     "Person_Hugo": dict(skin="EFB79E", hair="A9532C", style="balding", beard=True, jacket="4E7F4A", shirt="EAD9B0", trousers="6B5B4A", bottom="trousers", boots="3E2C24", girth=.26, size=1.05),
     "Child_Mia": dict(skin="E9B08F", hair="4A2A1C", style="ponytail", accent="5FB4E8", jacket="D6577F", shirt="F7E9C8", trousers="5B4A8C", hem="F1EEE2", bottom="skirt", boots="E9E4D6", size=.71, head=1.10),
     "Child_Ben": dict(skin="F3C2A8", hair="C98A3E", style="short", jacket="4E9A58", shirt="F4F0E4", shirt_stripe="2E63A8", trousers="B08A54", bottom="shorts", boots="C9713C", size=.75, head=1.10),
+    # ---- beach
+    # Kottu Kade cook: white short sleeves, red apron, moustache
+    "Person_Nimal": dict(skin="8A573C", hair="1E1917", style="short", moustache=True, jacket="F1EEE2", short_sleeves=True, shirt="F1EEE2", trousers="4A5058", bottom="trousers", boots="3A2C26", girth=.20, size=1.02, apron="C9382F", apron_trim="F7CF3A"),
+    # Thambili Hut keeper: bun, yellow top, green apron
+    "Person_Kumari": dict(skin="9C6547", hair="1D1818", style="bun", jacket="F2C230", short_sleeves=True, shirt="F7E9C8", trousers="7E3F63", bottom="trousers", boots="7A4B32", size=.98, apron="3E8F55", apron_trim="F1EEE2"),
+    # Cool Scoops keeper: blue cap, pink shirt, white apron
+    "Person_Dan": dict(skin="F0BC9F", hair="7B4A28", cap="2F6FB5", cap_panel="F1EEE2", jacket="E77F9E", short_sleeves=True, shirt="F1EEE2", trousers="3F5F8F", bottom="trousers", boots="E9E4D6", size=1.03, apron="F4F0E6", apron_trim="E77F9E"),
+    # holiday makers
+    "Person_Marco": dict(skin="E2A585", hair="4A2E1E", sunhat="E2C078", hat_band="2F6FB5", jacket="2C8FB0", floral=["F4F0E4", "EF7F61"], short_sleeves=True, shirt="F4F0E4", trousers="C9AE7C", bottom="shorts", boots="8A5A36", girth=.18, size=1.05),
+    "Person_Zara": dict(skin="7A4C35", hair="1F1917", style="ponytail", accent="F29A2E", jacket="F0793C", floral=["F7E9C8", "D6438A"], short_sleeves=True, shirt="F7E9C8", trousers="2F8C8C", bottom="shorts", boots="F1EEE2", size=.99),
+    "Person_Olga": dict(skin="F4C8B2", hair="C9B79A", sunhat="F1E3C2", hat_band="D6577F", tail=True, glasses="D6577F", jacket="7FC3C9", floral=["F1EEE2", "D6577F"], short_sleeves=True, shirt="F6F2E8", trousers="F1EEE2", hem="7FC3C9", bottom="skirt", boots="C98A4E", girth=.12, size=.97),
+    "Person_Bruno": dict(skin="B47B58", hair="2A2220", style="balding", beard=True, glasses="26282B", jacket="F2B63A", floral=["3F8F55", "F1EEE2"], short_sleeves=True, shirt="F1EEE2", trousers="3E6FA3", bottom="shorts", boots="6E4A34", girth=.24, size=1.04),
+    # volleyball
+    "Person_Lina": dict(skin="EDB496", hair="8A4A28", style="ponytail", accent="3E8FC4", jacket="E8542F", panel="F7CF3A", short_sleeves=True, shirt="F1EEE2", trousers="26364F", bottom="shorts", boots="F1EEE2", size=1.01),
+    "Person_Jay": dict(skin="6A4330", hair="181312", style="short", jacket="E8542F", panel="F7CF3A", short_sleeves=True, shirt="F1EEE2", trousers="26364F", bottom="shorts", boots="F7CF3A", size=1.07),
+    "Person_Mei": dict(skin="F1C7A6", hair="1C1A1D", style="bun", jacket="2E80D9", panel="F1EEE2", short_sleeves=True, shirt="F1EEE2", trousers="F1EEE2", bottom="shorts", boots="2E80D9", size=.98),
+    "Person_Sol": dict(skin="C48A64", hair="3B2418", style="curly", jacket="2E80D9", panel="F1EEE2", short_sleeves=True, shirt="F1EEE2", trousers="F1EEE2", bottom="shorts", boots="E8542F", size=1.04),
+    "Person_Tara": dict(skin="F2BE9E", hair="E0BC6A", style="ponytail", accent="D8362F", jacket="D8362F", panel="F1EEE2", short_sleeves=True, shirt="F7CF3A", trousers="F2C230", bottom="shorts", boots="D8362F", size=1.02),   # lifeguard
+    "Child_Nilu": dict(skin="8E5A3E", hair="201816", sunhat="F1D27E", hat_band="8F68D6", tail=True, jacket="8F68D6", floral=["F1EEE2", "F7CF3A"], short_sleeves=True, shirt="F1EEE2", trousers="F29AB0", hem="F1EEE2", bottom="skirt", boots="F7CF3A", size=.72, head=1.10),
+    "Child_Finn": dict(skin="F6CBB3", hair="D9883E", style="short", jacket="F7CF3A", panel="2E80D9", short_sleeves=True, shirt="F1EEE2", trousers="2E80D9", bottom="shorts", boots="D8463A", size=.74, head=1.10),
+    # ---- city
+    "Person_Victor": dict(skin="E6AD8E", hair="2B211D", style="short", glasses="2B3238", jacket="2C3240", shirt="F4F3EE", trousers="2C3240", bottom="trousers", boots="1F1A19", size=1.06),
+    "Person_Elena": dict(skin="F1C2A6", hair="5A2F20", style="bun", jacket="5E6675", shirt="F4F3EE", trousers="4A5160", bottom="skirt", boots="2B2326", size=1.02),
+    "Person_Rosa": dict(skin="B97F5C", hair="2A1B17", style="long", jacket="B9322F", shirt="F1E3C2", trousers="2B2F3A", bottom="trousers", boots="5A2E26", size=1.0),
+    "Person_Ken": dict(skin="F0C09C", hair="1F1B1D", cap="E07A24", cap_panel="F1EEE2", jacket="E07A24", panel="F1EEE2", shirt="3A414D", trousers="3A414D", bottom="trousers", boots="26282B", size=1.03),
+    "Person_Bea": dict(skin="F3CBB6", hair="D9D5CE", style="bun", glasses="7E57B5", jacket="8C6BB8", shirt="F1EEE2", trousers="5B5566", hem="8C6BB8", bottom="skirt", boots="4A3A44", girth=.16, size=.94),
+    "Person_Iris": dict(skin="F5CDB5", hair="B5502F", style="long", jacket="4FA58C", shirt="F6F2E8", shirt_stripe="2F3A56", trousers="3B5785", hem="7FA3CE", bottom="trousers", boots="F1EEE2", pack="E0A52E", pack_trim="8A5A2E", size=.98),
+    "Person_Sam": dict(skin="744732", hair="1B1513", style="curly", jacket="F2C230", shirt="2F3A56", trousers="5A6272", bottom="trousers", boots="D8463A", pack="2F6FB5", pack_trim="1F3F66", size=1.02),
+    "Person_Amir": dict(skin="AE7450", hair="231B18", style="short", beard=True, jacket="7C5A3E", shirt="EADFC8", trousers="3B4657", bottom="trousers", boots="3E2A20", girth=.10, size=1.05),
 }
