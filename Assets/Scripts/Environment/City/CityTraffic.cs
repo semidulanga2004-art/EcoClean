@@ -150,6 +150,14 @@ namespace EcoClean.Environment
             return best;
         }
 
+        // A long bus can still be on its way over the far crossing when the walk signal comes on. People look before they step out.
+        public bool Clearing(RoadAxis road)
+        {
+            foreach (CityVehicle v in vehicles)
+                if (v.Visible && lanes[v.Lane].axis == road && v.S + v.Length * 0.5f > -stopLine + 0.1f && v.S - v.Length * 0.5f < stopLine) return true;
+            return false;
+        }
+
         // Cross traffic still inside the junction box blocks entry.
         private bool JunctionClear(CityVehicle v, Lane lane)
         {

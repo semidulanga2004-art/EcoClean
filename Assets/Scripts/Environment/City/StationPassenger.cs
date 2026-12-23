@@ -11,6 +11,8 @@ namespace EcoClean.Environment
     {
         [SerializeField] private Animator animator;
         [SerializeField, Min(0.5f)] private float walkSpeed = 1.5f;
+        [Tooltip("Ground speed the walk clip was made for. 0 for the older people, whose animator blends by itself.")]
+        [SerializeField, Min(0f)] private float walkClipSpeed;
 
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
 
@@ -20,6 +22,18 @@ namespace EcoClean.Environment
         private Action<StationPassenger> finished;
         private int index;
         private bool walking;
+        private Enhanced.Gait gait;
+
+        private void Awake()
+        {
+            if (walkClipSpeed <= 0f) return;
+            gait = new Enhanced.Gait { walkSpeed = walkClipSpeed };
+            gait.Bind(animator);
+        }
+
+        // Pedestrians on the street walk around people who are on their way to the train.
+        private void OnEnable() => Enhanced.PersonalSpace.Enter(this, 0.26f);
+        private void OnDisable() => Enhanced.PersonalSpace.Leave(this);
 
         public bool Walking => walking;
 
@@ -67,7 +81,8 @@ namespace EcoClean.Environment
                 }
             }
 
-            if (animator != null) animator.SetFloat(SpeedParameter, moving ? 1f : 0f, 0.1f, Time.deltaTime);
+            if (gait != null) gait.Tick(moving ? walkSpeed : 0f);
+            else if (animator != null) animator.SetFloat(SpeedParameter, moving ? 1f : 0f, 0.1f, Time.deltaTime);
         }
     }
 }

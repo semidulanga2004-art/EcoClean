@@ -94,14 +94,22 @@ namespace EcoClean.Environment
 
         private Vector3 RandomShopDoor() => shopDoors[Random.Range(0, shopDoors.Length)].position;
 
-        // Shop doorway out to the plaza, keeping clear of the shop fronts.
-        private List<Vector3> DoorToStairs(Vector3 door)
+        // People going down keep to one side of the handrail, people coming up to the other, so they never meet head-on.
+        private const float Side = 1f, IntoDoor = 0.6f;
+        private const int Down = -1, Up = 1;
+
+        private static Vector3 Beside(Transform point, int way) => point.position + Vector3.right * (way * Side);
+
+        // From inside the shop doorway out to the plaza, keeping clear of the shop fronts.
+        private List<Vector3> DoorToStairs(Vector3 door, int way)
         {
-            float lane = door.z - 0.45f;
+            float lane = door.z - 0.45f - (way == Up ? 0.45f : 0f);
+            Vector3 aside = Vector3.forward * (way * -0.33f - 0.13f); // between the posts of the metro sign and the kerb
+            Vector3 plaza = plazaPoint.position + aside, exit = Beside(stairsExit, way) + aside;
             return new List<Vector3>
             {
-                door, new Vector3(door.x, door.y, lane), new Vector3(plazaPoint.position.x + 1.2f, door.y, lane),
-                plazaPoint.position, stairsExit.position, stairsTop.position
+                door + Vector3.forward * IntoDoor, door, new Vector3(door.x, door.y, lane), new Vector3(plazaPoint.position.x + 1.2f, door.y, lane),
+                plaza, exit, Beside(stairsTop, way)
             };
         }
 
@@ -110,9 +118,9 @@ namespace EcoClean.Environment
         {
             List<Vector3> route = new List<Vector3>
             {
-                from, new Vector3(laneX, platformPoint.position.y, platformPoint.position.z), stairsBottom.position
+                from, new Vector3(laneX + Side, platformPoint.position.y, platformPoint.position.z), Beside(stairsBottom, Up)
             };
-            List<Vector3> street = DoorToStairs(RandomShopDoor());
+            List<Vector3> street = DoorToStairs(RandomShopDoor(), Up);
             street.Reverse();
             route.AddRange(street);
             return route;
@@ -162,11 +170,11 @@ namespace EcoClean.Environment
                 if (wx < platformMinX || wx > platformMaxX) wx = bay.x - side * 1.1f;
                 Vector3 waitSpot = new Vector3(Mathf.Clamp(wx, platformMinX, platformMaxX), platformPoint.position.y, bay.z - 0.9f);
                 Vector3 door = RandomShopDoor();
-                StationPassenger p = Spawn(door);
-                List<Vector3> route = DoorToStairs(door);
+                StationPassenger p = Spawn(door + Vector3.forward * IntoDoor);
+                List<Vector3> route = DoorToStairs(door, Down);
                 route.AddRange(new[]
                 {
-                    stairsBottom.position, platformPoint.position, waitSpot,
+                    Beside(stairsBottom, Down), Beside(platformPoint, Down), waitSpot,
                     new Vector3(bay.x, platformPoint.position.y, bay.z - 0.5f)
                 });
                 int holdIndex = route.Count - 1;
