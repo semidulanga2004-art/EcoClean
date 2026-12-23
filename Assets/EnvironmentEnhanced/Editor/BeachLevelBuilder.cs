@@ -377,6 +377,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
 
             var material = AssetDatabase.LoadAssetAtPath<Material>(Shared + "Materials/M_Env_Palette.mat");
             foreach (FishSchool school in root.GetComponentsInChildren<FishSchool>())
+            {
                 foreach (Transform f in school.transform)
                 {
                     var r = f.GetComponent<MeshRenderer>();
@@ -388,9 +389,20 @@ namespace EcoClean.Environment.Enhanced.EditorTools
                     r.sharedMaterial = material;
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
+                NearOnly(school);
+            }
 
             Transform wreck = root.Find("Underwater Life/Sunken Wreck");
             Place(L2 + "Wreck", seabed, wreck.TransformPoint(new Vector3(0f, 1.15f, 0f)), wreck.rotation, Vector3.one, true, false);
+        }
+
+        // A school swims in a circle of about 24 m. From further than 60 m, and from the shore, nobody can see it.
+        internal static void NearOnly(FishSchool school)
+        {
+            var limit = school.gameObject.AddComponent<LODGroup>();
+            limit.SetLODs(new[] { new LOD(24f * CharacterSetup.DetailBias / (2f * 60f * Mathf.Tan(30f * Mathf.Deg2Rad)), school.GetComponentsInChildren<Renderer>()) });
+            limit.localReferencePoint = Vector3.zero;
+            limit.size = 24f;
         }
 
         private static void Gulls()
