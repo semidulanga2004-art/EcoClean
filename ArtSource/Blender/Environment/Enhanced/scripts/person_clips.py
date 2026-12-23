@@ -329,6 +329,12 @@ def build():
         k = ramp(u, .05, .22, .78, .95); stand(r, u, .3); r.turn("Head", ry(-5 * k)); relaxed_arm(r, "Left", 2, 11, 20); h = r.pos("Head"); a = r.pos("Spine2") + Vector((-.20, -.06, -.24)); b = h + Vector((-.32 + .07 * osc(u, 4), -.10, .16)); r.reach("Right", a.lerp(b, k), (-1, .1, -.6), Vector((.12 * osc(u, 4), -.15, 1)) if k > .4 else Vector((0, -.5, -.8)), Vector((.9, 0, .2))); r.grip("Right", .05)
     clip(r, "Wave", 72, wave, 2)
 
+    def drive(r, u):
+        """Seated with both hands on a steering wheel."""
+        br = osc(u, 2); sit_base(r, u, br); r.turn("Head", rx(-3) @ rz(10 * osc(u, 1))); c = r.pos("Spine2")
+        for s, q in (("Left", 1), ("Right", -1)): r.reach(s, c + Vector((q * (.115 + .01 * osc(u, 1)), -.30, -.07 + q * .015 * osc(u, 1))), (q, .3, -.8), Vector((-q * .3, -.9, .35)), Vector((-q * .4, -.1, .9))); r.grip(s, .75)
+    clip(r, "Drive", 120, drive, 4)
+
     def carry(r, u):
         """Upper body for carrying food while walking; Unity plays it on the arms only."""
         c = r.pos("Spine2"); r.reach("Right", c + Vector((-.055, -.25, -.075 + .006 * osc(u, 2))), (-1, .2, -.9), Vector((.45, -.85, .05)), Vector((.1, 0, 1))); r.grip("Right", .5); relaxed_arm(r, "Left", 6 * osc(u, 1), 11, 22)
