@@ -383,9 +383,9 @@ def station(name):
     # west wall leaves the foot of the stairs open is not needed: the stairs come down inside the hall
     tiles(k, (8.02, 8, fl), (0, 1), True, 15, 5.5, 1.0, .5, (cw, cb), rng, (2, 4)); tiles(k, (25.98, 8, fl), (0, 1), False, 15, 5.5, 1.0, .5, (cw, cb), rng, (2, 4)); tiles(k, (8, 8.02, fl), (1, 0), False, 18, 5.5, 1.0, .5, (cw, cb), rng, (2, 4))
     for P, f in (([U(8.0, 8, fl), U(8.0, 23, fl), U(8.0, 23, -.48), U(8.0, 8, -.48)], 1), ([U(26, 8, fl), U(26, 23, fl), U(26, 23, -.48), U(26, 8, -.48)], 0), ([U(8, 8.0, fl), U(26, 8.0, fl), U(26, 8.0, -.48), U(8, 8.0, -.48)], 0)): k.add(P, [[0, 1, 2, 3]] if f else [[3, 2, 1, 0]], "tile_grey", 3.6)      # grout behind the tiles
-    k.add([U(8, 8, -.48), U(26, 8, -.48), U(26, 23, -.48), U(8, 23, -.48)], [[3, 2, 1, 0]], "wall_stone", 4.8, 0)                                      # ceiling
+    for x0, x1, z0, z1 in ((8, 8.7, 8, 23), (13.3, 26, 8, 23), (8.7, 13.3, 8, 8.95), (8.7, 13.3, 19.1, 23)): k.add([U(x0, z0, -.48), U(x1, z0, -.48), U(x1, z1, -.48), U(x0, z1, -.48)], [[3, 2, 1, 0]], "wall_stone", 4.8, 0)      # ceiling, open over the stairs
     for x in (14, 20): k.box(U(x, 15.5, -.60), (.40, 15, .24), "canvas_teal", 4.4, bevel=.03)
-    for z in (11.5, 19): k.box(U(17, z, -.58), (18, .30, .20), "wall_stone", 4.2)
+    for x0, x1, z in ((13.3, 26, 11.5), (8, 26, 19)): k.box(U((x0 + x1) / 2, z, -.58), (x1 - x0, .30, .20), "wall_stone", 4.2)      # beams, none across the stairs
     for x, z in ((15.2, 19.6), (20.0, 19.6), (24.6, 19.6)):                                                                                             # columns
         lathe_at(k, U(x, z, 0), [(.36, fl), (.36, fl + .25), (.27, fl + .32), (.27, -1.0), (.40, -.62), (.40, -.48)], "white", 4.8, 10); lathe_at(k, U(x, z, 0), [(.278, fl + 1.0), (.278, fl + 1.9)], "canvas_teal", 4.8, 10)
     def bench(x, z, yaw): M = k.M; k.M = M @ Matrix.Translation(U(x, z, fl)) @ Matrix.Rotation(-math.radians(yaw), 4, "Z"); [k.box((s * .75, 0, .21), (.08, .36, .42), "steel", 4.4) for s in (-1, 1)]; [k.box((-.80 + .54 * i + .0, 0, .45), (.50, .42, .07), "canvas_yellow" if i % 2 else "canvas_orange", 5, bevel=.02) for i in range(4)]; [k.box((-.80 + .54 * i, .20, .74), (.50, .05, .44), "canvas_yellow" if i % 2 else "canvas_orange", 5, rot=(-9, 0, 0), bevel=.02) for i in range(4)]; k.M = M
@@ -401,7 +401,7 @@ def station(name):
     k.box(U(17, 22.70, -2.60), (6.0, .16, 1.05), "canvas_blue", 4.2, bevel=.03); [k.box(U(x, 22.70, -1.35), (.06, .06, 1.6), "steel", 5) for x in (14.4, 19.6)]
     M = k.M; k.M = M @ Matrix.Translation(U(17, 22.70, -2.60)) @ Matrix.Rotation(math.pi, 4, "Z") if False else M @ Matrix.Translation(U(17, 22.61, -2.60)) @ Matrix.Rotation(math.pi, 4, "Z"); k.text("PLATFORM 1", (0, -.006, .14), .36, "white", 5.6); k.text("ECO CENTRE  -  CITY PARK  -  BEACH", (0, -.006, -.28), .16, "canvas_yellow", 5.4, width=5.2); k.M = M
     for yaw, x in ((90, 8.10),): M = k.M; k.M = M @ Matrix.Translation(U(x, 15.0, -2.6)) @ Matrix.Rotation(-math.radians(yaw), 4, "Z"); k.box((0, 0, 0), (1.9, .06, .62), "canvas_green", 4, bevel=.02); k.text("EXIT", (-.18, -.036, 0), .32, "white", 5.6); k.add([(.50, -.036, -.14), (.78, -.036, 0), (.50, -.036, .14)], [[0, 1, 2]], "white", 5.6); k.M = M
-    for x in (11, 17, 23): k.box(U(x, 15, -.72), (3.2, .60, .12), "steel", 5, bevel=.02)
+    for x in (17, 23): k.box(U(x, 15, -.72), (3.2, .60, .12), "steel", 5, bevel=.02)
     return k.finish(name)
 
 
@@ -409,7 +409,7 @@ def lathe_at(k, p, prof, col, s, n): M = k.M; k.M = M @ Matrix.Translation((p.x,
 
 
 def station_lights(name):
-    k = Kit(26); [k.box(U(x, 15, -.785), (3.0, .44, .02), "yellow", 6, jitter=0) for x in (11, 17, 23)]; return k.finish(name)
+    k = Kit(26); [k.box(U(x, 15, -.785), (3.0, .44, .02), "yellow", 6, jitter=0) for x in (17, 23)]; return k.finish(name)
 
 
 def rail_tunnel(name):
