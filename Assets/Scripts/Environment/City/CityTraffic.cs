@@ -93,10 +93,14 @@ namespace EcoClean.Environment
             if (leader != null)
             {
                 float gap = leader.S - leader.Length * 0.5f - front;
-                want = Mathf.Min(want, Mathf.Sqrt(2f * comfortBraking * Mathf.Max(0f, gap - minGap)));
+                // Keeping the leader's speed in the sum lets a whole queue pull away as one.
+                want = Mathf.Min(want, Mathf.Sqrt(Mathf.Max(0f, leader.Speed * leader.Speed + 2f * comfortBraking * (gap - minGap))));
             }
 
-            if (v.IsBus && !v.Served)
+            // Buses use the red phase for their stop, so on green nobody has to wait behind one.
+            bool green = signals.GetState(lane.axis) == SignalState.Green;
+            if (green) v.Dwell = 0f;
+            if (v.IsBus && !v.Served && !green)
             {
                 if (v.S < lane.busStopS)
                     want = Mathf.Min(want, Mathf.Sqrt(2f * 3f * (lane.busStopS - v.S)) + 0.25f);
@@ -175,7 +179,7 @@ namespace EcoClean.Environment
         {
             if (leader == null) return false;
             float rear = leader.S - leader.Length * 0.5f;
-            return rear > -stopLine && rear < junctionHalf + v.Length + 1f;
+            return leader.Speed < 1f && rear > -stopLine && rear < junctionHalf + v.Length + 1f;
         }
 
         private bool PedestrianOnCrossing(Lane lane)
