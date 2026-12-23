@@ -62,6 +62,8 @@ public sealed class CityLevelBootstrap : MonoBehaviour
             }
         }
         CreateHud();
+        if (!EcoProgressSave.CityComplete && Camera.main)
+            gameObject.AddComponent<MayorStory>().Begin(controller, Camera.main, SectorCenters[0]);
     }
 
     public static int GetZoneAtPosition(Vector3 position)
