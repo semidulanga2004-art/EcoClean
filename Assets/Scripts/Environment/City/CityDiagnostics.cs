@@ -6,7 +6,7 @@ namespace EcoClean.Environment
 {
     // Play-mode self test for the City scene (added from Tools/EcoClean/City/Run self-test).
     // Logs lines prefixed with [CityTest]: vehicle overlaps and visible spawns, people standing inside
-    // walls, the train cycle, and a boarding test that checks the player cannot get into the train.
+    // walls, the train cycle, and a boarding test that checks the player can get into the train.
     public sealed class CityDiagnostics : MonoBehaviour
     {
         private readonly Collider[] hits = new Collider[16];
@@ -142,7 +142,7 @@ namespace EcoClean.Environment
             }
         }
 
-        // The player may use the station but never the train: walk straight at an open door and check they stay on the platform.
+        // Walk towards an open door and verify boarding.
         private IEnumerator BoardingTest()
         {
             Vector3 bay = train.Doors[0].bay.position;
@@ -154,8 +154,8 @@ namespace EcoClean.Environment
                 yield return null;
             }
             Debug.Log(train.CarriesPlayer(player.transform.position)
-                ? "[CityTest] BOARDING FAILED: the player got into the train"
-                : $"[CityTest] BOARDING BLOCKED OK: player stays on the platform at z={player.transform.position.z:F2}");
+                ? "[CityTest] BOARDING OK: the player got into the train"
+                : $"[CityTest] BOARDING FAILED: player stays on the platform at z={player.transform.position.z:F2}");
         }
 
         private void Move(Vector3 position)

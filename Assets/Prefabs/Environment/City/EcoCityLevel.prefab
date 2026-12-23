@@ -8992,6 +8992,7 @@ MonoBehaviour:
   - leftLeaf: {fileID: 6320289965827051255}
     rightLeaf: {fileID: 8720943107654592430}
     bay: {fileID: 8080588310380510226}
+  platformBarrier: {fileID: 1821988543567323382}
   cabin:
     m_Center: {x: 1, y: 1.6, z: 0}
     m_Extent: {x: 12, y: 1.3, z: 1.35}

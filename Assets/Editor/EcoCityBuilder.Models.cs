@@ -870,6 +870,7 @@ public static partial class EcoCityBuilder
             p.arraySize = spots.Count;
             for (int i = 0; i < spots.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = spots[i];
         });
+        Set(st, "platformBarrier", p => p.objectReferenceValue = t.Find("Platform edge barrier").GetComponent<Collider>());
         Set(st, "doors", p =>
         {
             p.arraySize = doors.Count;

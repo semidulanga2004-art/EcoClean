@@ -28,8 +28,10 @@ namespace EcoClean.Environment
         [SerializeField, Min(0.1f)] private float doorSlide = 0.62f;
         [SerializeField, Min(0.1f)] private float doorSeconds = 1.4f;
         [SerializeField] private Door[] doors;
-        [Tooltip("Interior box (train local space); the platform barrier keeps the player out of it.")]
+        [Tooltip("Interior box (train local space) that carries the player along with the train.")]
         [SerializeField] private Bounds cabin = new Bounds(new Vector3(1f, 1.6f, 0f), new Vector3(24f, 2.6f, 2.7f));
+        [Tooltip("Collider along the platform edge, closed whenever the doors are not open.")]
+        [SerializeField] private Collider platformBarrier;
         [Tooltip("Standing places inside the carriages for passengers who ride the train.")]
         [SerializeField] private Transform[] riderSpots;
 
@@ -53,6 +55,7 @@ namespace EcoClean.Environment
         public float DoorsOpenSeconds { get; private set; }
         public string PhaseName => phase.ToString();
         public bool CarriesPlayer(Vector3 position) => cabin.Contains(transform.InverseTransformPoint(position));
+        public bool AtPlatform => phase == Phase.Opening || phase == Phase.Dwelling || phase == Phase.Closing;
 
         private Phase phase = Phase.Tunnel;
         private float timer = 2f;
@@ -62,6 +65,7 @@ namespace EcoClean.Environment
         private Vector3[] leftClosed;
         private Vector3[] rightClosed;
         private Vector3 local;
+        private CharacterController rider;
 
         private void Awake()
         {
@@ -90,6 +94,7 @@ namespace EcoClean.Environment
         {
             // Capped so a frame hitch never makes the train jump through people or the player.
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float before = x;
             switch (phase)
             {
                 case Phase.Tunnel:
@@ -171,8 +176,32 @@ namespace EcoClean.Environment
             }
 
             transform.localPosition = new Vector3(x, local.y, local.z);
+            if (!Mathf.Approximately(before, x)) CarryRider(x - before);
+            if (platformBarrier != null) platformBarrier.enabled = !AtPlatform;
             ApplyDoors();
             ApplyAudio();
+        }
+
+        // Moves the player with the train while they stand inside it.
+        private void CarryRider(float deltaX)
+        {
+            if (rider == null)
+            {
+                PlayerMovement pm = FindFirstObjectByType<PlayerMovement>();
+                if (pm != null) rider = pm.GetComponent<CharacterController>();
+                if (rider == null) return;
+            }
+
+            Transform parent = transform.parent;
+            Vector3 worldDelta = parent != null ? parent.TransformVector(new Vector3(deltaX, 0f, 0f)) : new Vector3(deltaX, 0f, 0f);
+            // Test against where the player stood relative to the train before this move.
+            Vector3 trainLocal = transform.InverseTransformPoint(rider.transform.position + worldDelta);
+            if (!cabin.Contains(trainLocal)) return;
+
+            bool wasEnabled = rider.enabled;
+            rider.enabled = false;
+            rider.transform.position += worldDelta;
+            rider.enabled = wasEnabled;
         }
 
         private void ApplyDoors()

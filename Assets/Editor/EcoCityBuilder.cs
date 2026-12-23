@@ -794,7 +794,7 @@ public static partial class EcoCityBuilder
         GameObject sunBlock = Cube("Underground sun blocker", t, new Vector3(16f, -1.0f, 17.5f), new Vector3(160f, .8f, 22f), dark, false);
         sunBlock.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
 
-        // Always closed: the player may use the station but never board the train (passengers are moved by script).
+        // The barrier opens while the train is at the platform.
         // Ignore Raycast keeps the camera from bumping into it; the player's controller still collides.
         GameObject barrier = new GameObject("Platform edge barrier");
         barrier.layer = 2;
@@ -939,7 +939,7 @@ public static partial class EcoCityBuilder
                     }
                     else if (tr.name == "Controls Hint" && go.TryGetComponent(out TMP_Text hint))
                     {
-                        hint.text = "WASD move  |  E pick up / sort  |  Mouse to look (Esc frees cursor)  |  Cross at the zebra crossings on the walk signal  |  Metro: stairs beside the plaza";
+                        hint.text = "WASD move  |  E pick up / sort  |  Right-drag to look  |  Cross at the zebra crossings on the walk signal  |  Metro: stairs beside the plaza";
                     }
                 }
             foreach (GameObject g in remove) if (g != null) Object.DestroyImmediate(g);
