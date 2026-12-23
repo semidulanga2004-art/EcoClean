@@ -16,7 +16,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
     {
         internal const string Shared = "Assets/EnvironmentEnhanced/Shared/";
         internal const string PeopleClips = Shared + "Animations/People/PeopleClips.fbx";
-        private const string PlayerClips = "Assets/Models/Characters/Player/"; // read only
+        internal const string PlayerClips = "Assets/Models/Characters/Player/"; // read only
         // The PC quality level has a detail bias of 2: it keeps every step until twice the distance the limit asks for.
         internal const float DetailBias = 2f;
         private const int IgnoreRaycast = 2; // the camera and clicks look through walkers
@@ -46,6 +46,19 @@ namespace EcoClean.Environment.Enhanced.EditorTools
             }
             AssetDatabase.SaveAssets();
         }
+
+        // Adds people and animals that have no prefab yet and refreshes the shared animator. Existing prefabs, which the
+        // finished levels point at, are not written again.
+        [MenuItem("Tools/EcoClean Enhanced/Add New People And Animals")]
+        internal static void AddNew()
+        {
+            RuntimeAnimatorController body = PersonController();
+            foreach (string path in Models("People").Where(p => IsNew("People", p))) Person(path, body);
+            foreach (string path in Models("Animals").Where(p => IsNew("Animals", p) && Path.GetFileName(p).StartsWith("Bird"))) Bird(path);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static bool IsNew(string folder, string model) => !File.Exists(Shared + "Prefabs/" + folder + "/" + Path.GetFileNameWithoutExtension(model) + ".prefab");
 
         private static IEnumerable<string> Models(string folder) =>
             AssetDatabase.FindAssets("t:Model", new[] { Shared + "Models/" + folder }).Select(AssetDatabase.GUIDToAssetPath);
@@ -107,9 +120,34 @@ namespace EcoClean.Environment.Enhanced.EditorTools
         private static RuntimeAnimatorController PersonController()
         {
             var states = new List<(string, AnimationClip)> { ("Idle", Clip(PlayerClips + "Ch09_nonPBR@Idle.fbx")), ("Walk", Clip(PlayerClips + "Walking.fbx")) };
-            foreach (string name in new[] { "SitIdle", "SitCup", "SitSip", "SitTalk", "TalkA", "TalkB", "Listen", "Laugh", "Run", "Kick", "Ready", "Cheer", "Swing" })
+            foreach (string name in new[] { "SitIdle", "SitCup", "SitSip", "SitTalk", "TalkA", "TalkB", "Listen", "Laugh", "Run", "Kick", "Ready", "Cheer", "Swing",
+                "Bump", "SetBall", "Spike", "Serve", "KiteFly", "Chop", "Prepare", "Give", "SitEat", "LieBack", "LieFlat", "Phone", "Browse", "StandSip", "Wave" })
                 states.Add((name, Clip(PeopleClips, name)));
-            return Controller("Person", true, new[] { "Idle", "Walk", "Run" }, states);
+            AnimatorController controller = Controller("Person", true, new[] { "Idle", "Walk", "Run" }, states);
+            CarryingArm(controller);
+            return controller;
+        }
+
+        // A second layer that only moves the right arm: carrying something while the legs walk. Off unless a script turns it up.
+        private static void CarryingArm(AnimatorController controller)
+        {
+            const string path = Shared + "Animations/RightArm.mask";
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(path);
+            if (mask == null)
+            {
+                mask = new AvatarMask();
+                for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+                    mask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.RightArm || part == AvatarMaskBodyPart.RightFingers);
+                AssetDatabase.CreateAsset(mask, path);
+            }
+            while (controller.layers.Length > 1) controller.RemoveLayer(1);
+            controller.AddLayer("Right arm");
+            AnimatorControllerLayer[] layers = controller.layers;
+            layers[1].avatarMask = mask;
+            layers[1].defaultWeight = 0f;
+            controller.layers = layers;
+            controller.layers[1].stateMachine.AddState("Carry").motion = Clip(PeopleClips, "Carry");
+            EditorUtility.SetDirty(controller);
         }
 
         // near and gone: share of the screen height below which the light version shows, or nothing at all.
@@ -148,7 +186,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
             rigidbody.useGravity = false;
         }
 
-        private static void Agent(GameObject root, float radius, float height)
+        internal static void Agent(GameObject root, float radius, float height)
         {
             var agent = root.AddComponent<NavMeshAgent>();
             agent.radius = radius;
@@ -170,7 +208,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
             Save(root, "People/");
         }
 
-        private static GameObject Walker(string person, Transform parent)
+        internal static GameObject Walker(string person, Transform parent)
         {
             var root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Shared + "Prefabs/People/" + person + ".prefab"), parent);
             Agent(root, 0.3f, root.GetComponent<CapsuleCollider>().height);
@@ -294,7 +332,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
         }
 
         // Speed at which the planted foot travels backwards, which is the only speed that does not slide.
-        private static float NaturalSpeed(Animator animator, AnimationClip clip)
+        internal static float NaturalSpeed(Animator animator, AnimationClip clip)
         {
             Transform[] feet = { animator.GetBoneTransform(HumanBodyBones.LeftToes), animator.GetBoneTransform(HumanBodyBones.RightToes) };
             return PlantedSpeed(animator, clip, feet, 0.02f);

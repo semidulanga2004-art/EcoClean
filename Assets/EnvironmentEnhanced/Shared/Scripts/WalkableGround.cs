@@ -28,7 +28,10 @@ namespace EcoClean.Environment.Enhanced
 
         // Everything that is drawn counts as an obstacle, with or without a collider. Walkers themselves do not.
         // ignore: decoration that people simply step over, such as loose grass.
-        public static NavMeshData Build(Bounds area, params Transform[] ignore)
+        public static NavMeshData Build(Bounds area, params Transform[] ignore) => Build(area, 0.09f, ignore);
+
+        // voxel: cell size of the survey. Larger is faster for wide levels; keep it under the 0.18 m step.
+        public static NavMeshData Build(Bounds area, float voxel, params Transform[] ignore)
         {
             NavMeshBuildSettings settings = NavMesh.GetSettingsByIndex(0);
             settings.agentRadius = 0.42f; // room for a dog's nose as well
@@ -37,7 +40,7 @@ namespace EcoClean.Environment.Enhanced
             settings.agentSlope = 30f;
             settings.minRegionArea = 4f;
             settings.overrideVoxelSize = true;
-            settings.voxelSize = 0.09f;
+            settings.voxelSize = voxel;
             var sources = new List<NavMeshBuildSource>();
             var markups = new List<NavMeshBuildMarkup>();
             foreach (Transform t in ignore) markups.Add(new NavMeshBuildMarkup { root = t, ignoreFromBuild = true });

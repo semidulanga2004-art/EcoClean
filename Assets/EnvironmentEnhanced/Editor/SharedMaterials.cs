@@ -13,6 +13,10 @@ namespace EcoClean.Environment.Enhanced.EditorTools
         {
             Make("M_Env_Palette", "EcoClean/Enhanced/Matte Paint",
                 m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "Textures/T_Env_Palette.png")));
+            Make("M_Env_Sway", "EcoClean/Enhanced/Matte Paint Sway",
+                m => m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "Textures/T_Env_Palette.png")));
+            Make("M_Env_Sea", "EcoClean/Enhanced/Stylized Sea", null);
+            Make("M_Env_Sand", "EcoClean/Enhanced/Stylized Sand", null);
             Make("M_Env_Lawn", "EcoClean/Enhanced/Matte Paint", m =>
             {
                 m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "Textures/T_Env_Lawn.png"));

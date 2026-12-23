@@ -9,8 +9,8 @@ namespace EcoClean.Environment.Enhanced.EditorTools
     internal sealed class EnhancedImportRules : AssetPostprocessor
     {
         private const string Root = "Assets/EnvironmentEnhanced/";
-        private static readonly string[] SharedMaterials = { "M_Env_Palette", "M_Env_Glow", "M_Env_Lawn", "M_Env_Water", "M_Env_WaterFall" };
-        private static readonly string[] PlayOnce = { "SitSip", "Kick", "Hop", "Land" };
+        private static readonly string[] SharedMaterials = { "M_Env_Palette", "M_Env_Glow", "M_Env_Lawn", "M_Env_Water", "M_Env_WaterFall", "M_Env_Sway", "M_Env_Sea" };
+        private static readonly string[] PlayOnce = { "SitSip", "Kick", "Hop", "Land", "Bump", "SetBall", "Spike", "Serve", "Give", "Wave" };
 
         private void OnPreprocessModel()
         {
