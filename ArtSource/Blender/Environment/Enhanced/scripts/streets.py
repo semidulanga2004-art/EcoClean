@@ -509,6 +509,12 @@ def two_part(ob):
     return ob
 
 
+def road_mark(name):
+    """Round painted mark for lettering on the road, 2.4 across, flat enough to drive over."""
+    k = Kit(9); lathe(k, [(1.20, 0), (1.20, .012), (1.08, .012)], "white", 5, 28, 0); lathe(k, [(1.08, .012), (0, .012)], "canvas_green", 3.0, 28, 0)
+    return k.finish(name)
+
+
 def run(REL=r"Level3_City\Models"):
     ecokit.new_file("L3_Streets.blend"); ecokit.write_palette(); out = {}
     from level1_furniture import glow_material
@@ -521,6 +527,7 @@ def run(REL=r"Level3_City\Models"):
     put(roads("L3_Roads")); put(pavement("L3_Pavement_Plaza", 1, 1, (9, 13, 9, 19.1), 1)); put(pavement("L3_Pavement_NW", -1, 1, None, 2)); put(pavement("L3_Pavement_SE", 1, -1, None, 3)); put(pavement_ends("L3_Pavement_Ends")); put(surroundings("L3_Surroundings"))
     put(railing("L3_Railing_10", 10), .3); put(railing("L3_Railing_11", 11), .3)
     l, g = street_lamp("L3_Lamp_Street"); g.data.materials.clear(); g.data.materials.append(glow_material()); put((l, g))
+    put(road_mark("L3_Mark_Helper"))
     put(traffic_light("L3_Signal_Pole")); put(walk_light("L3_Signal_Walk")); put(lens("L3_Signal_Lens", .175)); put(figure("L3_Signal_Stop", False)); put(figure("L3_Signal_Go", True))
     put(bus_shelter("L3_Bus_Shelter")); put(city_bench("L3_Bench"), .3)
     for n, c, w, i in (("Plastic", "bin_blue", "PLASTIC", "bottle"), ("Paper", "bin_yellow", "PAPER", "paper"), ("Organic", "bin_green", "ORGANIC", "apple")): put(street_bin("L3_Recycle_" + n, c, w, i), .3); put(sorting_bin("L3_Bin_" + n, c, w, i), .3)

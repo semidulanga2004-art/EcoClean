@@ -669,3 +669,17 @@ def gull_part(name, part):
         if s < 0: f = [q[::-1] for q in f]
         k.add(P, [q[::-1] for q in f], lambda fc, i: ("iron" if i in (2, 5) else "stone" if i < 3 else "white", 4.6), 5, .1)
     return k.finish(name)
+
+
+def score_sign(name, wide, high, col, foot=0.0, base=False):
+    """Board on two posts for lettering that the game writes while it runs. Origin in the middle of the board, the same on both
+    sides, plain field wide x high. The posts reach foot below the origin."""
+    k = Kit(77)
+    for s in (-1, 1):
+        k.box((s * (wide / 2 + .13), 0, (high / 2 + .20 - foot) / 2), (.13, .13, foot + high / 2 + .20), "timber", 4.6, bevel=.018)
+        k.box((s * (wide / 2 + .13), 0, high / 2 + .23), (.18, .18, .06), col, 5, bevel=.016)
+    k.box((0, 0, 0), (wide + .14, .09, high + .14), "white", 5, bevel=.02, jitter=0)
+    for s in (-1, 1): k.box((0, s * .045, 0), (wide, .02, high), col, 3.4, bevel=.006, jitter=0)
+    k.box((0, 0, -high / 2 - .12), (wide + .16, .07, .08), "timber", 4.2, bevel=.012)
+    if base: lathe(k, [(.70, -foot), (.70, -foot + .10), (.64, -foot + .14), (0, -foot + .14)], "canvas_green", 3.8, 14, .05, (False, False))
+    return k.finish(name)

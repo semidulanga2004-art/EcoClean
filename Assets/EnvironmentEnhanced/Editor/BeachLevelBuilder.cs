@@ -512,6 +512,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
 
         private static void Bins()
         {
+            Signs(root, "Level2_Beach/Models/L2_Sign_Helper", false, BeachHelper);
             var dressing = Group("Look of the sorting bins", root).gameObject.AddComponent<BinDressing>();
             // The player comes from the south in every sorting area.
             Set(dressing, ("plastic", Load(L2 + "Bin_Plastic.fbx")), ("paper", Load(L2 + "Bin_Paper.fbx")), ("organic", Load(L2 + "Bin_Organic.fbx")), ("facing", 180f));

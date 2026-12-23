@@ -86762,6 +86762,7 @@ Transform:
   - {fileID: 6197216840439538796}
   - {fileID: 4439363882601729367}
   - {fileID: 8706908299505550432}
+  - {fileID: 6839041038478081901}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5557911888574032669
@@ -116235,6 +116236,57 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &7307147526269692630
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6839041038478081901}
+  - component: {fileID: 5953351728863258117}
+  m_Layer: 0
+  m_Name: Signs for the words of the game
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6839041038478081901
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7307147526269692630}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6230157183623874335}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5953351728863258117
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7307147526269692630}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d18a7b05f348884e82866270d22ecec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EcoClean.Environment.Enhanced.SignDressing
+  lettering: {fileID: 2100000, guid: c78f31b0ac9807f4c8c8044868af1075, type: 2}
+  zoneSign: {fileID: 919132149155446097, guid: 7ef4da6491e6cd648ad5e2fb0e2a4669, type: 3}
+  helperSign: {fileID: 919132149155446097, guid: d1a25f47c99f186409af54319514d04d, type: 3}
+  helperLiesFlat: 0
+  helperHeight: 1.45
+  helperFacing: 90
+  giveUpAfter: 20
 --- !u!1 &7309502651142807458
 GameObject:
   m_ObjectHideFlags: 0

@@ -63,6 +63,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
             WalkableGround nav1 = Navigate("L1_Area1_Ground", new Bounds(new Vector3(-1.24f, 0f, 1.46f), new Vector3(52f, 10f, 52f)));
             WalkableGround nav2 = Navigate("L1_Area2_Ground", new Bounds(new Vector3(65.8f, 0f, 0.54f), new Vector3(82f, 10f, 62f)));
             Life(nav1, nav2);
+            LevelTools.Signs(root, "Level2_Beach/Models/L2_Sign_Helper", false, LevelTools.ParkHelper);
             Set(root.gameObject.AddComponent<SolidSignText>(), ("material", AssetDatabase.LoadAssetAtPath<Material>(Shared + "Materials/M_Env_SignText.mat")));
 
             PrefabUtility.SaveAsPrefabAssetAndConnect(root.gameObject, PrefabPath, InteractionMode.AutomatedAction);

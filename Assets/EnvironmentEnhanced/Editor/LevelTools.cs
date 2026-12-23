@@ -10,7 +10,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
     internal static class LevelTools
     {
         internal const int IgnoreRaycast = 2;
-        internal const string Shared = CharacterSetup.Shared;
+        internal const string Shared = CharacterSetup.Shared, Enhanced = "Assets/EnvironmentEnhanced/";
         internal static readonly List<string> Report = new List<string>();
 
         internal static Transform Group(string name, Transform parent)
@@ -19,6 +19,30 @@ namespace EcoClean.Environment.Enhanced.EditorTools
             t.SetParent(parent, false);
             return t;
         }
+
+        // Signs for the words that the game writes into the world. Also adds them to the finished level prefabs.
+        internal static void Signs(Transform root, string helper, bool flat, float facing)
+        {
+            if (root.GetComponentInChildren<SignDressing>(true) != null) return;
+            Set(Group("Signs for the words of the game", root).gameObject.AddComponent<SignDressing>(), ("lettering", AssetDatabase.LoadAssetAtPath<Material>(Shared + "Materials/M_Env_SignText.mat")),
+                ("zoneSign", Load(Enhanced + "Level2_Beach/Models/L2_Sign_Zone.fbx")), ("helperSign", Load(Enhanced + helper + ".fbx")), ("helperLiesFlat", flat), ("helperFacing", facing));
+        }
+
+        [MenuItem("Tools/EcoClean Enhanced/Add Signs To The Finished Levels")]
+        private static void AddSigns()
+        {
+            foreach (var (path, helper, flat, facing) in new[] { ("EcoParkLevel", "Level2_Beach/Models/L2_Sign_Helper", false, ParkHelper), ("Beach/EcoBeachLevel", "Level2_Beach/Models/L2_Sign_Helper", false, BeachHelper), ("City/EcoCityLevel", "Level3_City/Models/L3_Mark_Helper", true, CityHelper) })
+            {
+                string prefab = "Assets/Prefabs/Environment/" + path + ".prefab";
+                GameObject root = PrefabUtility.LoadPrefabContents(prefab);
+                Signs(root.transform, helper, flat, facing);
+                PrefabUtility.SaveAsPrefabAsset(root, prefab);
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        // Turned towards the side people come from.
+        internal const float ParkHelper = 180f, BeachHelper = 90f, CityHelper = 225f;
 
         internal static GameObject Load(string path)
         {

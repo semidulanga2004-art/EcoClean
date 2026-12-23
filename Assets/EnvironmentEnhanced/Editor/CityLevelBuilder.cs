@@ -485,6 +485,7 @@ namespace EcoClean.Environment.Enhanced.EditorTools
         private static void Life()
         {
             life = Group("City life", root);
+            Signs(root, "Level3_City/Models/L3_Mark_Helper", true, CityHelper);
             var dressing = Group("Look of the sorting bins", root).gameObject.AddComponent<BinDressing>();
             Set(dressing, ("plastic", Load(L3 + "Bin_Plastic.fbx")), ("paper", Load(L3 + "Bin_Paper.fbx")), ("organic", Load(L3 + "Bin_Organic.fbx")), ("facing", 180f), ("facingBySector", new[] { 180f, 0f, 90f }));
 

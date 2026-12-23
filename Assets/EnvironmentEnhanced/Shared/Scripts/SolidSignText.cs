@@ -12,6 +12,9 @@ namespace EcoClean.Environment.Enhanced
         private TextMesh[] signs;
         private Material[] materials;
 
+        // For words that the game creates while it runs.
+        public static void Paint(TextMesh words, Material material) => words.gameObject.AddComponent<SolidSignText>().material = material;
+
         private void Start()
         {
             signs = GetComponentsInChildren<TextMesh>(true);
