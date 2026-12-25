@@ -304,7 +304,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'WASD move  |  E pick up / sort  |  Right-drag to look  |
+  m_text: 'WASD move  |  Shift sprint  |  Mouse look  |  Alt cursor  |  E pick up / sort  |
     Cross at the zebra crossings on the walk signal  |  Metro: stairs beside the
     plaza'
   m_isRightToLeft: 0
@@ -336,7 +336,7 @@ MonoBehaviour:
   m_fontSize: 26
   m_fontSizeBase: 26
   m_fontWeight: 400
-  m_enableAutoSizing: 0
+  m_enableAutoSizing: 1
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
