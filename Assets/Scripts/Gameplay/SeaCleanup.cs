@@ -51,6 +51,7 @@ public sealed class SeaCleanup : MonoBehaviour
         pickup = Resources.Load<AudioClip>("WastePickup");
         var models = FindFirstObjectByType<BeachModels>();
         Parking = models.gameObject.AddComponent<BeachLife>().Build(models,vessel);
+        gameObject.AddComponent<BeachSoundscape>();
         for (int i=0; i<Sites.Length; i++)
         {
             var site = new Vector3(Sites[i].x,0,Sites[i].y);
