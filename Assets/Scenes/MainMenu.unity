@@ -1001,21 +1001,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Welcome to Eco Clean!
-
-
-    1. Explore the environment and collect waste.
-
-
-    2.
-    Sort waste into the correct recycling bins.
-
-
-    3. Earn points for correct
-    sorting.
-
-
-    4. Keep the environment clean!'
+  m_text: "WASD to move. Hold Shift to sprint.\nMove the mouse to look around. Hold Alt to use the cursor.\nPress M for the map. Sort litter into matching bins to earn points."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
