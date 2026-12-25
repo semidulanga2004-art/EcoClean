@@ -32,6 +32,7 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
     private bool cameraObstructed;
     private Vector3 positionSmoothVelocity;
     private float yaw;
+    private PlayerMovement player;
     private int trackedTouchId = -1;
     private Vector2 lastTouchPosition;
     private bool blockTouchInputUntilRelease;
@@ -45,6 +46,7 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             return;
         }
 
+        player = target.GetComponentInParent<PlayerMovement>();
         Vector3 planarForward = Vector3.ProjectOnPlane(target.forward, Vector3.up);
         if (planarForward.sqrMagnitude > 0.0001f)
         {
@@ -63,11 +65,8 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             return;
         }
 
-        bool touchInputActive = ReadTouchOrbit();
-        if (!touchInputActive)
-        {
-            ReadMouseOrbit();
-        }
+        if (Time.timeScale <= 0f) return;
+        if ((!player || !player.MovementLocked) && !ReadTouchOrbit()) ReadMouseOrbit();
 
         Vector3 desiredPosition = GetDesiredPosition();
         Vector3 smoothed = Vector3.SmoothDamp(
@@ -111,7 +110,9 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
         }
 
         bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        if (mouse.rightButton.isPressed && !pointerOverUi)
+        var keys = Keyboard.current;
+        bool freePointer = keys != null && (keys.leftAltKey.isPressed || keys.rightAltKey.isPressed);
+        if (!freePointer && !pointerOverUi && !mouse.leftButton.isPressed)
         {
             ApplyOrbitDelta(mouse.delta.ReadValue());
         }

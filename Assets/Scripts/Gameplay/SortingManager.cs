@@ -34,18 +34,30 @@ public sealed class SortingManager : MonoBehaviour
     internal bool HasSortingTarget => CarryEnabled && pickup.HasSortingTarget();
     internal bool InteractionBlocked => completionUiOpen || Time.timeScale <= 0f || !player || !player.isActiveAndEnabled || player.MovementLocked;
 
+    internal const int PointsPerItem = 10;
+
     internal bool CanCollect(WasteItem item)
     {
         if (cityLevel) return item.cityZone == GetActiveCityZone();
         if (!beachLevel) return item.area == GetActiveArea() &&
             (item.area != ParkArea.Area2 || !entranceGate || entranceGate.IsUnlocked);
-        int zone = beachZones ? beachZones.GetNextZoneToRestore() : 0;
-        return zone == item.beachZone;
+        return !beachZones || !beachZones.IsRestored(item.beachZone);
     }
     private PlayerMovement player;
     private Area2EntranceGate entranceGate;
     private int score;
     internal int CurrentScore => score;
+    internal int DiveBonus { get; private set; }
+    internal void RewardDive(int totalDelivered)
+    {
+        int total = totalDelivered * PointsPerItem;
+        if (!beachLevel || total <= DiveBonus) return;
+        score += total - DiveBonus;
+        DiveBonus = total;
+        if (effects && drop) effects.PlayOneShot(drop);
+        if (effects && gain) effects.PlayOneShot(gain);
+        UpdateScore();
+    }
     private int totalArea1;
     private int totalArea2;
     private bool area1Complete;
@@ -268,6 +280,7 @@ public sealed class SortingManager : MonoBehaviour
             }
             pickup = gameObject.AddComponent<WastePickupController>();
             pickup.Initialize(this, player, effects);
+            gameObject.AddComponent<CleanupMap>().Initialize(this, player);
         }
         if (feedbackText) feedbackText.text = CarryEnabled ? "" : "Select waste, then select a bin.";
     }
@@ -328,15 +341,7 @@ public sealed class SortingManager : MonoBehaviour
             return false;
         }
 
-        if (beachLevel)
-        {
-            int activeZone = beachZones ? beachZones.GetNextZoneToRestore() : 0;
-            if (selectedWaste.beachZone != activeZone || bin.beachZone != activeZone)
-            {
-                if (feedbackText != null) feedbackText.text = "Finish the current Beach zone before cleaning the next one.";
-                return false;
-            }
-        }
+        if (beachLevel && beachZones && beachZones.IsRestored(selectedWaste.beachZone)) return false;
 
         if (cityLevel)
         {
@@ -370,7 +375,7 @@ public sealed class SortingManager : MonoBehaviour
         if (correct)
         {
             WasteItem sortedWaste = selectedWaste;
-            score += 10;
+            score += PointsPerItem;
             if (beachZones) beachZones.ReportSorted(sortedWaste.beachZone);
             else
             {
