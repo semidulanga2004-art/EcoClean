@@ -280,6 +280,7 @@ public sealed class SortingManager : MonoBehaviour
             }
             pickup = gameObject.AddComponent<WastePickupController>();
             pickup.Initialize(this, player, effects);
+            gameObject.AddComponent<CleanupMap>().Initialize(this, player);
         }
         if (feedbackText) feedbackText.text = CarryEnabled ? "" : "Select waste, then select a bin.";
     }
