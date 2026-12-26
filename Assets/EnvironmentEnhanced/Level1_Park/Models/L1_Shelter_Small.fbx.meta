@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Env_Glass
+    second: {fileID: 2100000, guid: be187ff0d1fb4d943853b530c5173a3e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Env_Glow
     second: {fileID: 2100000, guid: dad2e4c63570afa47a4079388648098f, type: 2}
   - first:
@@ -17,8 +22,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: M_Env_Leaves
+    second: {fileID: 2100000, guid: d29bee7ac3fa47a4a8ea23f1b8f16195, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_Env_Palette
     second: {fileID: 2100000, guid: 8f86a2d16a23c5f4c8c371a0428c8501, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Env_Sea
+    second: {fileID: 2100000, guid: aae47ecd5e2575b409e6fe53719df42a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_Env_Sway
+    second: {fileID: 2100000, guid: 9e79ebb8bb6995e4f8835302a4d27009, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

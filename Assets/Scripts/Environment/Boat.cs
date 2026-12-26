@@ -26,6 +26,20 @@ public sealed class Boat : MonoBehaviour
     private Rigidbody body;
     private PlayerMovement player;
     private bool driving;
+    private SeaCleanup sea;
+    internal bool Driving => driving;
+    internal int SpeedKmh => Mathf.RoundToInt(Mathf.Abs(speed) * 3.6f);
+    internal bool Reversing => driving && speed < -.15f;
+    internal float Steering { get; private set; }
+
+    internal void Dock()
+    {
+        if (!driving || !sea || !sea.AtBerth) return;
+        speed = Steering = 0;
+        body.linearVelocity = body.angularVelocity = Vector3.zero;
+        body.position = SeaCleanup.Berth;
+        body.rotation = Quaternion.Euler(0,90,0);
+    }
     private float speed;
     private bool showingPrompt;
 
@@ -41,10 +55,13 @@ public sealed class Boat : MonoBehaviour
 
     private void Update()
     {
-        if (player == null || seat == null)
+        if (CleanupMap.IsOpen || player == null || seat == null)
         {
             return;
         }
+
+        if (!sea) sea = player.GetComponent<SeaCleanup>();
+        if (driving && sea && Keyboard.current?.pKey.wasPressedThisFrame == true) Dock();
 
         bool inRange = !driving &&
             Vector3.Distance(player.transform.position, seat.position) <= boardRange;
@@ -61,7 +78,7 @@ public sealed class Boat : MonoBehaviour
             }
         }
 
-        UpdatePrompt(driving ? "Hold E to leave the boat" : inRange ? "Hold E to board the boat" : null);
+        UpdatePrompt(driving ? (sea && sea.AtBerth ? "P to dock   /   Hold E to leave" : "Hold E to leave the boat") : inRange ? "Hold E to board the boat" : null);
 
         UpdateMotorSound();
 
@@ -76,6 +93,7 @@ public sealed class Boat : MonoBehaviour
     private void FixedUpdate()
     {
         Vector2 input = driving && moveAction != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
+        Steering = input.x;
         speed = Mathf.MoveTowards(speed, input.y * maxSpeed, acceleration * Time.fixedDeltaTime);
 
         Vector3 velocity = transform.forward * speed;

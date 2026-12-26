@@ -57,6 +57,7 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (CleanupMap.IsOpen) return;
         if (target == null)
         {
             WarnAboutTarget();
