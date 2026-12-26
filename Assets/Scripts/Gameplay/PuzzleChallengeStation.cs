@@ -26,7 +26,7 @@ public sealed class PuzzleChallengeStation : MonoBehaviour
         if (puzzleCentre == null) puzzleCentre = FindFirstObjectByType<PuzzleCentreController>();
         float distance = player ? Vector3.Distance(player.transform.position, transform.position) : float.MaxValue;
         // Keep E available for litter along the edge of a helper station.
-        bool nearby = distance <= 3.5f && (distance <= 1.2f || !SortingManager.Instance ||
+        bool nearby = distance <= 3.5f && (!SortingManager.Instance ||
             !SortingManager.Instance.HasSortingTarget);
         if (nearby) WastePickupController.ReserveInteraction();
         if (nearby != shownNearby && label != null)

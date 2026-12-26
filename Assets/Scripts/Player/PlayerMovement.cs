@@ -29,6 +29,7 @@ public sealed class PlayerMovement : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField, Min(0f)] private float moveSpeed = 4f;
+    [SerializeField, Min(1f)] private float sprintMultiplier = 2.25f;
     [SerializeField] private float gravity = -9.81f;
     [SerializeField, Min(0f)] private float rotationSpeed = 720f;
 
@@ -64,6 +65,20 @@ public sealed class PlayerMovement : MonoBehaviour
     private Vector3 climbableNormal;
 
     public bool IsSwimming { get; private set; }
+    internal bool ScubaEquipped { get; set; }
+    internal void EnterSea()
+    {
+        IsSwimming = true;
+        IsDiving = false;
+        CanStandUp = false;
+        verticalVelocity = 0;
+    }
+
+    internal void LeaveSea()
+    {
+        IsSwimming = IsDiving = CanStandUp = false;
+        verticalVelocity = 0;
+    }
     public bool IsDiving { get; private set; }
     // Swimming at the surface with shallow ground ahead: the stand-up button walks onto the beach.
     public bool CanStandUp { get; private set; }
@@ -94,7 +109,7 @@ public sealed class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        if (movementLocked)
+        if (movementLocked || Time.timeScale <= 0f)
         {
             UpdateAnimator(0f);
             return;
@@ -128,23 +143,28 @@ public sealed class PlayerMovement : MonoBehaviour
 
         if (IsSwimming)
         {
-            if (WasPressed(diveAction))
+            // Keep swimmers inside the water volume even at the outer edge of the sea.
+            if (!WaterZone.TryGetSurface(transform.position + moveDirection * (swimSpeed * Time.deltaTime + .3f), out _))
+                moveDirection = Vector3.zero;
+            if (WasPressed(diveAction) || Keyboard.current?.cKey.wasPressedThisFrame == true)
             {
                 IsDiving = !IsDiving;
                 verticalVelocity = 0f;
             }
 
             RotateToward(moveDirection);
-            UpdateAnimator(moveInput.magnitude);
+            UpdateAnimator(0);
 
             if (IsDiving)
             {
                 CanStandUp = false;
-                WalkOnSeabed(moveDirection * seabedWalkSpeed);
+                if (ScubaEquipped)
+                    characterController.Move((moveDirection * swimSpeed + Vector3.down * sinkSpeed * 1.7f) * Time.deltaTime);
+                else WalkOnSeabed(moveDirection * seabedWalkSpeed);
                 return;
             }
 
-            if (!(CanStandUp && WasPressed(standUpAction)))
+            if (!(CanStandUp && (WasPressed(standUpAction) || Keyboard.current?.spaceKey.wasPressedThisFrame == true)))
             {
                 SwimAtSurface(moveDirection * swimSpeed);
                 return;
@@ -158,13 +178,13 @@ public sealed class PlayerMovement : MonoBehaviour
 
         CanStandUp = false;
         RotateToward(moveDirection);
-        UpdateAnimator(moveInput.magnitude);
-        if (IsClimbing(moveDirection))
-        {
-            verticalVelocity = climbSpeed;
-        }
-
-        MoveWithGravity(moveDirection * moveSpeed);
+        bool climbing = IsClimbing(moveDirection);
+        if (climbing) verticalVelocity = climbSpeed;
+        var keys = Keyboard.current;
+        bool sprint = !climbing && moveInput.sqrMagnitude > .01f && keys != null &&
+                      (keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed);
+        UpdateAnimator(moveInput.magnitude, sprint);
+        MoveWithGravity(moveDirection * moveSpeed * (sprint ? sprintMultiplier : 1f));
     }
 
     public void SetMovementLocked(bool locked)
@@ -293,6 +313,7 @@ public sealed class PlayerMovement : MonoBehaviour
         // Disabled while riding the boat (or paused): stand idle instead of freezing mid-walk.
         if (animator != null)
         {
+            animator.speed = 1f;
             animator.SetFloat(SpeedParameter, 0f);
         }
     }
@@ -402,7 +423,7 @@ public sealed class PlayerMovement : MonoBehaviour
             rotationSpeed * Time.deltaTime);
     }
 
-    private void UpdateAnimator(float moveAmount)
+    private void UpdateAnimator(float moveAmount, bool sprint = false)
     {
         if (animator == null)
         {
@@ -414,6 +435,7 @@ public sealed class PlayerMovement : MonoBehaviour
             return;
         }
 
+        animator.speed = sprint ? 1.55f : 1f;
         animator.SetFloat(SpeedParameter, moveAmount, animatorDamping, Time.deltaTime);
     }
 

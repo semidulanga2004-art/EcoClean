@@ -87,11 +87,11 @@ public sealed class BeachZoneManager : MonoBehaviour
 
     public void ReportSorted(int zone)
     {
-        if (zone < 0 || zone >= ZoneCount || zone != GetNextZoneToRestore() || sorted[zone] >= totals[zone]) return;
+        if (zone < 0 || zone >= ZoneCount || restored[zone] || sorted[zone] >= totals[zone]) return;
         sorted[zone]++;
         TotalSorted++;
         if (labels[zone] != null) labels[zone].text = BeachLevelBootstrap.ZoneNames[zone] + "  " + sorted[zone] + " / " + totals[zone];
-        if (sorted[zone] >= totals[zone])
+        if (sorted[zone] >= totals[zone] && zone == GetNextZoneToRestore())
         {
             stations[zone].SetActive(true);
             if (labels[zone] != null) labels[zone].text += " · RESTORE";
@@ -150,13 +150,25 @@ public sealed class BeachZoneManager : MonoBehaviour
         if (!won || activeZone < 0) return;
         int completed = activeZone;
         restored[completed] = true;
-        if (!IsReplay) EcoProgressSave.CompleteZone(completed, SortingManager.Instance.CurrentScore, SortingManager.Instance.OvertimeLost);
+        if (!IsReplay)
+        {
+            // Unrestored zones respawn on reload. Do not bank those pickups twice.
+            int pending = 0;
+            for (int i = 0; i < ZoneCount; i++)
+                if (!restored[i]) pending += sorted[i];
+            int checkpoint = Mathf.Max(0, SortingManager.Instance.CurrentScore - SortingManager.Instance.DiveBonus - pending * SortingManager.PointsPerItem);
+            EcoProgressSave.CompleteZone(completed, checkpoint, SortingManager.Instance.OvertimeLost);
+        }
         if (markers[completed] != null) markers[completed].material.color = new Color(0.28f, 0.8f, 0.38f);
         labels[completed].text = BeachLevelBootstrap.ZoneNames[completed] + "  " + sorted[completed] + " / " + totals[completed];
         activeZone = -1;
         RefreshDayPhase();
         int next = GetNextZoneToRestore();
-        if (next >= 0 && stations[next] != null && totals[next] > 0) stations[next].SetActive(true);
+        if (next >= 0 && stations[next] != null && totals[next] > 0)
+        {
+            stations[next].SetActive(true);
+            if (sorted[next] == totals[next]) labels[next].text = BeachLevelBootstrap.ZoneNames[next] + "  RESTORE";
+        }
         if (player != null) player.SetMovementLocked(false);
         if (SortingManager.Instance != null) SortingManager.Instance.CheckBeachCompletionAfterRestoration();
     }

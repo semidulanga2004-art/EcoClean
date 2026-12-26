@@ -13,7 +13,16 @@ public sealed class WastePickupController : MonoBehaviour
     private WasteItem[] items;
     private SortingBin[] bins;
     private WasteItem held;
-    private Transform originalParent;
+    private BeachBasket basket;
+    internal bool HasItem => held || basket?.HasItems == true;
+    private SeaCleanup sea;
+    private const float LiftTime = .42f, TossTime = .38f;
+    private LitterCarryPose pose;
+    private Vector3 pickupCentre, centreOffset, tossStart, tossEnd;
+    private Quaternion tossRotation, modelTilt;
+    private SortingBin destination;
+    private Vector3 originalScale;
+    private float lift, toss, halfWidth, carryScale, scaleFactor;
     private Vector3 originalPosition;
     private Quaternion originalRotation;
     private readonly List<Collider> disabledShapes = new();
@@ -27,6 +36,8 @@ public sealed class WastePickupController : MonoBehaviour
 
     internal bool HasSortingTarget()
     {
+        if (basket != null)
+            return basket.Busy || (basket.HasItems && Nearest(bins)) || (basket.HasRoom && Nearest(items));
         return held ? Nearest(bins) != null : Nearest(items) != null;
     }
 
@@ -34,7 +45,11 @@ public sealed class WastePickupController : MonoBehaviour
     {
         manager = owner;
         player = actor;
+        var animator = player.GetComponentInChildren<Animator>();
+        if (animator && animator.isHuman)
+            pose = animator.GetComponent<LitterCarryPose>() ?? animator.gameObject.AddComponent<LitterCarryPose>();
         effects = audioSource;
+        if (gameObject.scene.name == "Beach") basket = new BeachBasket(manager,player.transform,pose);
         pickup = Resources.Load<AudioClip>("WastePickup");
         items = FindObjectsByType<WasteItem>(FindObjectsSortMode.None);
         bins = FindObjectsByType<SortingBin>(FindObjectsSortMode.None);
@@ -55,7 +70,9 @@ public sealed class WastePickupController : MonoBehaviour
         prompt.transform.SetParent(hud.transform, false);
         prompt.raycastTarget = false;
         prompt.alignment = TextAlignmentOptions.Center;
-        prompt.fontSize = 29;
+        prompt.enableAutoSizing = true;
+        prompt.fontSizeMin = 18;
+        prompt.fontSizeMax = 29;
         prompt.fontStyle = FontStyles.Bold;
         var rect = prompt.rectTransform;
         rect.anchorMin = rect.anchorMax = new Vector2(.5f, 0);
@@ -93,35 +110,101 @@ public sealed class WastePickupController : MonoBehaviour
 
     private void LateUpdate()
     {
+        basket?.Animate();
+        if (held && player) AnimateItem();
         ProcessInteraction(Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame);
     }
 
     private void ProcessInteraction(bool pressed)
     {
         if (!manager || !prompt) return;
-        if (manager.InteractionBlocked || reservedFrame == Time.frameCount || (puzzles && puzzles.IsModalOpen))
+        if (!sea && manager.gameObject.scene.name == "Beach") sea = player.GetComponent<SeaCleanup>();
+        if (sea && sea.HandlingBag) { prompt.text = ""; return; }
+        if (destination || manager.InteractionBlocked || reservedFrame == Time.frameCount || (puzzles && puzzles.IsModalOpen))
         {
             prompt.text = "";
+            return;
+        }
+
+        if (basket != null)
+        {
+            prompt.text = basket.Interact(basket.HasRoom ? Nearest(items) : null,
+                basket.HasItems ? Nearest(bins) : null,pressed,effects,pickup);
             return;
         }
 
         if (!held)
         {
             var item = Nearest(items);
-            prompt.text = item ? "Press E to Pick Up  ·  " + item.category : "";
+            prompt.text = item ? "Press E to pick up   /   " + item.category : "";
             if (!pressed || !item) return;
             Take(item);
-            pressed = false; // One action per key press.
+            pressed = false;
         }
 
         var bin = Nearest(bins);
-        prompt.text = held.category + "  ·  Press E near a bin to Sort" + (bin ? "  ·  " + bin.acceptsCategory + " bin" : "");
-        if (pressed && bin && manager.Sort(held, bin))
+        string zone = gameObject.scene.name == "Beach" ? BeachLevelBootstrap.ZoneNames[held.beachZone] + "   /   " : "";
+        prompt.text = zone + "Carrying " + held.category + "   /   E at the matching bin";
+        if (bin && held.beachZone != bin.beachZone)
+            prompt.text = "Take " + held.category + " to the bins at " + BeachLevelBootstrap.ZoneNames[held.beachZone];
+        if (!pressed || !bin || lift < 1f) return;
+        if (bin.acceptsCategory != held.category || bin.area != held.area ||
+            bin.beachZone != held.beachZone || bin.cityZone != held.cityZone)
         {
-            held = null;
-            disabledShapes.Clear();
-            prompt.text = "";
+            // Keep the item in hand. The manager owns wrong-bin penalties and area hints.
+            manager.Sort(held, bin);
+            return;
         }
+
+        destination = bin;
+        toss = 0;
+        tossStart = held.transform.position + held.transform.rotation * (centreOffset * scaleFactor);
+        tossRotation = held.transform.rotation;
+        if (bin.TryGetComponent(out Collider shape))
+            tossEnd = shape.bounds.center + Vector3.up * (shape.bounds.extents.y - .12f);
+        else tossEnd = bin.transform.position + Vector3.up * .6f;
+        prompt.text = "";
+    }
+
+    private void AnimateItem()
+    {
+        Transform body = player.transform;
+        if (destination)
+        {
+            toss = Mathf.Min(1, toss + Time.deltaTime / TossTime);
+            Vector3 arc = Vector3.Lerp(tossStart, tossEnd, toss) + Vector3.up * (2.6f * toss * (1 - toss));
+            Place(arc, Quaternion.AngleAxis(135 * toss, body.right) * tossRotation);
+            if (pose)
+            {
+                if (toss < .32f) pose.Reach(body, arc, halfWidth);
+                else pose.Release();
+            }
+            if (toss < 1) return;
+            var bin = destination;
+            destination = null;
+            if (manager.Sort(held, bin))
+            {
+                held = null;
+                disabledShapes.Clear();
+                ReserveInteraction();
+            }
+            return;
+        }
+
+        lift = Mathf.Min(1, lift + Time.deltaTime / LiftTime);
+        float t = Mathf.SmoothStep(0, 1, lift);
+        Vector3 grip = body.position + body.forward * .45f + body.right * .09f
+                       + Vector3.up * (1.06f + .018f * Mathf.Sin(Time.time * 5f));
+        Vector3 centre = Vector3.Lerp(pickupCentre, grip, t) + Vector3.up * (.18f * Mathf.Sin(t * Mathf.PI));
+        scaleFactor = Mathf.Lerp(1, carryScale, t);
+        held.transform.localScale = originalScale * scaleFactor;
+        Place(centre, Quaternion.Slerp(originalRotation, body.rotation * modelTilt, t));
+        if (pose) pose.Reach(body, centre, halfWidth);
+    }
+
+    private void Place(Vector3 centre, Quaternion rotation)
+    {
+        held.transform.SetPositionAndRotation(centre - rotation * (centreOffset * scaleFactor), rotation);
     }
 
     private T Nearest<T>(T[] candidates) where T : MonoBehaviour
@@ -134,10 +217,16 @@ public sealed class WastePickupController : MonoBehaviour
             if (!candidate || !candidate.isActiveAndEnabled) continue;
             var shape = candidate.GetComponent<Collider>();
             Vector3 point = shape && shape.enabled ? shape.bounds.center : candidate.transform.position;
-            float distance = (point - origin).sqrMagnitude;
+            // Measure reach along the ground, including when standing on a raised boardwalk.
+            var delta = point - origin;
+            if (Mathf.Abs(delta.y) > 2.1f) continue;
+            float distance = delta.x * delta.x + delta.z * delta.z;
             if (distance >= best || (candidate is WasteItem item && !manager.CanCollect(item))) continue;
-            if (Physics.Linecast(origin, point, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                && !hit.transform.IsChildOf(candidate.transform)) continue;
+            // Aim above ground clutter. Keep tall walls and solid scenery blocking interaction.
+            Vector3 aim = point;
+            aim.y = Mathf.Max(point.y + .15f, origin.y - .25f);
+            if (Physics.Linecast(origin, aim, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && !hit.transform.IsChildOf(candidate.transform) && !hit.transform.IsChildOf(player.transform)) continue;
             best = distance;
             nearest = candidate;
         }
@@ -148,28 +237,40 @@ public sealed class WastePickupController : MonoBehaviour
     {
         held = item;
         held.enabled = false; // Reserve it, including against a worker already en route.
-        originalParent = item.transform.parent;
+        lift = 0;
         originalPosition = item.transform.position;
         originalRotation = item.transform.rotation;
-        Vector3 center = item.TryGetComponent(out Collider shape) ? shape.bounds.center : originalPosition;
+        // Preserve the imported mesh's up axis, especially for the park cups.
+        modelTilt = Quaternion.Inverse(Quaternion.Euler(0, originalRotation.eulerAngles.y, 0)) * originalRotation;
+        // Some park colliders extend well above the visible mesh. Grip the artwork itself.
+        var meshes = item.GetComponentsInChildren<MeshRenderer>();
+        var bounds = meshes.Length > 0 ? meshes[0].bounds : new Bounds(originalPosition, Vector3.one * .3f);
+        for (int i = 1; i < meshes.Length; i++) bounds.Encapsulate(meshes[i].bounds);
+        pickupCentre = bounds.center;
+        centreOffset = Quaternion.Inverse(originalRotation) * (pickupCentre - originalPosition);
+        originalScale = item.transform.localScale;
+        float size = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+        carryScale = Mathf.Min(1, .55f / Mathf.Max(.01f, size));
+        halfWidth = bounds.extents.x * carryScale;
         foreach (var collider in item.GetComponentsInChildren<Collider>())
         {
             if (!collider.enabled) continue;
             disabledShapes.Add(collider);
             collider.enabled = false;
         }
-        item.transform.SetParent(player.transform, true);
-        item.transform.position += player.transform.position + Vector3.up * 1.05f
-            + player.transform.forward * .55f + player.transform.right * .34f - center;
+        if (pose) pose.Reach(player.transform, pickupCentre, halfWidth);
         if (manager.feedbackText) manager.feedbackText.text = "";
         if (pickup) effects.PlayOneShot(pickup);
     }
 
     private void OnDisable()
     {
+        basket?.Restore();
         if (prompt) prompt.text = "";
+        if (pose) pose.Release();
         if (!held) return;
-        held.transform.SetParent(originalParent, true);
+        destination = null;
+        held.transform.localScale = originalScale;
         held.transform.SetPositionAndRotation(originalPosition, originalRotation);
         foreach (var shape in disabledShapes) if (shape) shape.enabled = true;
         disabledShapes.Clear();
