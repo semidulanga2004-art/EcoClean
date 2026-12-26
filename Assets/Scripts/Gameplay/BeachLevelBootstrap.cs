@@ -202,8 +202,8 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         // The Beach scene already has movement instructions in the upper-left.
         // Keep the live score and cleanup progress below them so the two HUDs
         // remain readable together at the reference resolution.
-        TMP_Text score = AddHudText(canvasObject.transform, "Score", new Vector2(30f, -310f), new Vector2(420f, 58f), 29f, TextAlignmentOptions.TopLeft);
-        TMP_Text progress = AddHudText(canvasObject.transform, "Beach Progress", new Vector2(30f, -365f), new Vector2(760f, 54f), 22f, TextAlignmentOptions.TopLeft);
+        TMP_Text score = AddHudText(canvasObject.transform, "Score", new Vector2(30f, -155f), new Vector2(420f, 76f), 29f, TextAlignmentOptions.TopLeft);
+        TMP_Text progress = AddHudText(canvasObject.transform, "Beach Progress", new Vector2(30f, -240f), new Vector2(700f, 64f), 22f, TextAlignmentOptions.TopLeft);
         TMP_Text feedback = AddHudText(canvasObject.transform, "Sorting Feedback", new Vector2(0f, 40f), new Vector2(780f, 70f), 24f, TextAlignmentOptions.Center);
         feedback.rectTransform.anchorMin = feedback.rectTransform.anchorMax = new Vector2(0.5f, 0f);
         feedback.rectTransform.pivot = new Vector2(0.5f, 0f);
