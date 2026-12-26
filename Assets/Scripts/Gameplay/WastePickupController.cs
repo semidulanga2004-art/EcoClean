@@ -13,6 +13,15 @@ public sealed class WastePickupController : MonoBehaviour
     private WasteItem[] items;
     private SortingBin[] bins;
     private WasteItem held;
+    private BeachBasket basket;
+    private bool basketMode;
+
+    internal void ToggleBasket()
+    {
+        if (basket == null || held || basket.HasItems || manager.InteractionBlocked) return;
+        basketMode = !basketMode;
+    }
+    internal bool BasketMode => basketMode;
     private Transform originalParent;
     private Vector3 originalPosition;
     private Quaternion originalRotation;
@@ -27,6 +36,8 @@ public sealed class WastePickupController : MonoBehaviour
 
     internal bool HasSortingTarget()
     {
+        if (basketMode)
+            return basket.Busy || (basket.HasItems && Nearest(bins)) || (basket.HasRoom && Nearest(items));
         return held ? Nearest(bins) != null : Nearest(items) != null;
     }
 
@@ -41,6 +52,16 @@ public sealed class WastePickupController : MonoBehaviour
         if (gameObject.scene.name == "Gameplay_Level1_Repaired")
             ClearBuriedItems();
         puzzles = FindFirstObjectByType<PuzzleCentreController>();
+        if (gameObject.scene.name == "Beach")
+        {
+            var models = gameObject.AddComponent<BeachModels>();
+            basket = new BeachBasket(owner, actor.transform);
+            actor.gameObject.AddComponent<BeachSoundscape>();
+            var vessel = FindFirstObjectByType<Boat>();
+            if (vessel) actor.gameObject.AddComponent<SeaCleanup>().Initialize(vessel, models);
+        }
+        if (gameObject.scene.name is "Beach" or "City" or "Gameplay_Level1_Repaired")
+            gameObject.AddComponent<CleanupMap>().Initialize(owner, actor);
 
         var hud = new GameObject("Carry HUD", typeof(Canvas), typeof(CanvasScaler));
         hud.transform.SetParent(transform, false);
@@ -102,6 +123,15 @@ public sealed class WastePickupController : MonoBehaviour
         if (manager.InteractionBlocked || reservedFrame == Time.frameCount || (puzzles && puzzles.IsModalOpen))
         {
             prompt.text = "";
+            return;
+        }
+
+        if (basket != null && Keyboard.current?.bKey.wasPressedThisFrame == true) ToggleBasket();
+        if (basketMode)
+        {
+            prompt.text = basket.Interact(Nearest(items), Nearest(bins), pressed, effects, pickup);
+            if (!basket.HasItems && prompt.text == "") prompt.text = "Basket empty   /   B to carry one item";
+            basket.Animate();
             return;
         }
 
@@ -167,6 +197,7 @@ public sealed class WastePickupController : MonoBehaviour
 
     private void OnDisable()
     {
+        basket?.Restore();
         if (prompt) prompt.text = "";
         if (!held) return;
         held.transform.SetParent(originalParent, true);

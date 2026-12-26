@@ -33,6 +33,13 @@ public sealed class EnvironmentTimer : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1600,900);
         scaler.matchWidthOrHeight = .5f;
+        // Match the Beach heading and worker status canvas. Its centre chip
+        // ends 173 units below the top, leaving a clear row for the clock.
+        if (gameObject.scene.name == "Beach")
+        {
+            scaler.referenceResolution = new Vector2(1920,1080);
+            scaler.matchWidthOrHeight = 0;
+        }
 
         panel = Bar(canvasRect,"Time remaining",new Color32(5,55,46,245)).rectTransform;
         panel.sizeDelta = new Vector2(park ? 352 : 412,82);
@@ -79,10 +86,10 @@ public sealed class EnvironmentTimer : MonoBehaviour
         if (width != lastWidth)
         {
             lastWidth = width;
-            // Leave the park score and progress cards and the beach controls unobstructed.
-            panel.anchorMin = panel.anchorMax = new Vector2(park ? .5f : 1,1);
+            // Keep the Park layout unchanged.
+            panel.anchorMin = panel.anchorMax = new Vector2(park || gameObject.scene.name == "Beach" ? .5f : 1,1);
             panel.anchoredPosition = park ? new Vector2(0,width < 1290 ? -139 : -22)
-                : new Vector2(-230,width < 1280 ? -130 : -22);
+                : gameObject.scene.name == "Beach" ? new Vector2(0,-189) : new Vector2(-230,width < 1280 ? -130 : -22);
         }
         if (Time.deltaTime > 0) Advance(Time.deltaTime);
     }
