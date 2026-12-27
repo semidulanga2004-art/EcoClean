@@ -13,6 +13,7 @@ public sealed class WastePickupController : MonoBehaviour
     private WasteItem[] items;
     private SortingBin[] bins;
     private WasteItem held;
+    internal WasteItem HeldItem => held;
     private BeachBasket basket;
     private bool basketMode;
 
@@ -45,6 +46,16 @@ public sealed class WastePickupController : MonoBehaviour
     {
         manager = owner;
         player = actor;
+        var rig = actor.GetComponentInChildren<Animator>();
+        if (rig && rig.isHuman)
+        {
+            if (!rig.TryGetComponent(out LitterCarryPose pose))
+                pose = rig.gameObject.AddComponent<LitterCarryPose>();
+            pose.Bind(this, actor);
+            if (gameObject.scene.name == "Beach" && !actor.TryGetComponent<DiveOutfit>(out _))
+                actor.gameObject.AddComponent<DiveOutfit>().Bind(actor, rig);
+        }
+
         effects = audioSource;
         pickup = Resources.Load<AudioClip>("WastePickup");
         items = FindObjectsByType<WasteItem>(FindObjectsSortMode.None);
