@@ -10,6 +10,9 @@ public sealed class ParkSignFace : MonoBehaviour
     {
         board = plate;
         viewer = camera.transform;
+        if (gameObject.scene.name == "Gameplay_Level1_Repaired" &&
+            (plate.name == "Welcome sign board" || plate.name == "Garden sign plate"))
+            transform.localScale *= 0.85f;
         SetFace(false);
     }
 
