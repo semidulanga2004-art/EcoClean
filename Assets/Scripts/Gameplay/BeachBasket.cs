@@ -54,7 +54,7 @@ internal sealed class BeachBasket
     internal string Interact(WasteItem pickup, SortingBin bin, bool pressed, AudioSource effects, AudioClip sound)
     {
         if (Busy) return "Sorting " + unloading.acceptsCategory + "…";
-        string count = $"Collection bin   {load.Count}/{Capacity}";
+        string count = $"Basket   {load.Count}/{Capacity}";
         if (HasItems && bin)
         {
             int matches = 0;
@@ -95,7 +95,7 @@ internal sealed class BeachBasket
         if (!HasItems) return "";
         var next = load[0].item;
         string state = HasRoom ? "Collect more or sort" : "Full • Sort";
-        return $"Bin {load.Count}/{Capacity}    /    {state} at {BeachLevelBootstrap.ZoneNames[next.beachZone]} • {next.category}";
+        return $"Basket {load.Count}/{Capacity}    /    {state} at {BeachLevelBootstrap.ZoneNames[next.beachZone]} • {next.category}";
     }
 
     internal void Animate()

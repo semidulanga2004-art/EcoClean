@@ -62,6 +62,10 @@ namespace EcoClean.Environment.Enhanced
             if (b.x < 0.001f || b.y < 0.001f) { shown = null; return; }
             float size = Mathf.Min(width / b.x, height / b.y);
             float parent = transform.parent != null ? transform.parent.lossyScale.x : 1f;
+            // Reserve an inset inside the Beach boards' lettering fields, including after a count update.
+            if (board != null && gameObject.scene.name == "Beach" &&
+                (words.name == "Zone Label" || words.name == "Worker Challenge Sign"))
+                size *= 0.85f;
             transform.localScale = Vector3.one * (size / parent);
         }
     }

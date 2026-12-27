@@ -115,8 +115,8 @@ public sealed class CityLevelBootstrap : MonoBehaviour
         CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        TMP_Text score = AddText(canvasObject.transform, "City Score", new Vector2(30f, -30f), new Vector2(360f, 62f), 28f);
-        TMP_Text progress = AddText(canvasObject.transform, "City Progress", new Vector2(30f, -92f), new Vector2(780f, 48f), 22f);
+        TMP_Text score = AddText(canvasObject.transform, "City Score", new Vector2(30f, -215f), new Vector2(360f, 62f), 28f);
+        TMP_Text progress = AddText(canvasObject.transform, "City Progress", new Vector2(30f, -155f), new Vector2(780f, 48f), 22f);
         TMP_Text feedback = AddText(canvasObject.transform, "City Sorting Feedback", Vector2.zero, new Vector2(800f, 60f), 24f);
         RectTransform feedbackRect = feedback.rectTransform;
         feedbackRect.anchorMin = feedbackRect.anchorMax = new Vector2(.5f, 0f);
