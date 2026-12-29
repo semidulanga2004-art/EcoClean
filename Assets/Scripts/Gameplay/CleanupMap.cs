@@ -60,7 +60,7 @@ public sealed class CleanupMap : MonoBehaviour
         shade.color = new Color32(3,25,33,192);
         var card = Box(overview,"Atlas",0,0,1456,830,Dark,32);
         Label(card,level.ToUpperInvariant()+"  /  CLEANUP MAP",-465,371,480,58,34,Paper,true,TextAlignmentOptions.Left);
-        counter = Label(card,"",-25,371,320,54,27,Gold);
+        counter = Label(card,"",-25,371,320,54,beach ? 21 : 27,Gold);
         Label(card,"Scroll to zoom    /    Drag to pan",355,371,360,48,21,Mint);
         Action(card,"Close map","Close",630,371,152,54,Gold,Ink).onClick.AddListener(Toggle);
         Key(card,-622,"You",Blue);
@@ -250,6 +250,19 @@ public sealed class CleanupMap : MonoBehaviour
             }
             if (pin.gameObject.activeSelf != show) pin.gameObject.SetActive(show);
         }
-        if (expanded) counter.SetText("{0} litter locations",remaining);
+        if (!beach || !sea)
+        {
+            counter.SetText("{0} litter locations",remaining);
+            return;
+        }
+
+        // Count loose waste before viewport clipping. Carried items have no ground pin.
+        const int total = BeachLevelBootstrap.ZoneCount * BeachLevelBootstrap.WastePerZone;
+        // Turning off sea cleanup hides debris without collecting it.
+        int underwater = 0;
+        foreach (var debris in sea.Debris)
+            if (debris) underwater++;
+        counter.SetText("Beach on ground  {0}/{1}\nUnderwater left  {2}/{3}",
+            remaining, total, underwater, sea.Debris.Length);
     }
 }
