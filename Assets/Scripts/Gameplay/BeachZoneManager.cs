@@ -169,11 +169,10 @@ public sealed class BeachZoneManager : MonoBehaviour
     private void RefreshDayPhase()
     {
         if (dayPhaseText == null) return;
-        int day = 1;
-        for (int i = 0; i < ZoneCount; i++) if (restored[i]) day++;
-        day = Mathf.Min(day, 4);
-        string[] phases = { "SHORELINE RESTORATION", "PICNIC COVE RESTORATION", "FISHING PIER RESTORATION", "FINAL BEACH SWEEP" };
-        dayPhaseText.text = "DAY " + day + " / 4  ·  " + phases[day - 1];
+        int zone = GetNextZoneToRestore();
+        dayPhaseText.text = zone < 0
+            ? "FINAL BEACH SWEEP"
+            : $"AREA {zone + 1} / {ZoneCount}  ·  {BeachLevelBootstrap.ZoneNames[zone]} RESTORATION";
     }
 
     private static TMP_Text CreateDayLabel(Transform parent)
