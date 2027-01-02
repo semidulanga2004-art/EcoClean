@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,13 +10,13 @@ public sealed class CleanupMap : MonoBehaviour
 {
     private readonly List<(Behaviour source, RectTransform pin)> pins = new();
     private readonly List<(Transform target, RectTransform pin)> ocean = new();
-    internal static bool IsOpen { get; private set; }
     private SortingManager manager;
-    private WastePickupController carry;
-    private TMP_Text mode, diveStatus;
-    private SeaCleanup sea;
     private PlayerMovement player;
+    internal static bool IsOpen { get; private set; }
     private Boat boat;
+    private RectTransform hotspot, seaGuide;
+    private Transform[] seaLitter;
+    private TMP_Text seaLabel;
     // Boarding disables walking, but the driver still needs navigation.
     private bool MapBlocked => boat && boat.Driving
         ? Time.timeScale <= 0 || player.MovementLocked
@@ -37,7 +37,6 @@ public sealed class CleanupMap : MonoBehaviour
     internal void Initialize(SortingManager owner, PlayerMovement actor)
     {
         manager = owner;
-        carry = owner.GetComponent<WastePickupController>();
         player = actor;
         string scene = gameObject.scene.name;
         beach = scene == "Beach";
@@ -71,19 +70,6 @@ public sealed class CleanupMap : MonoBehaviour
         small.anchorMin = small.anchorMax = Vector2.zero;
         var open = Action(small,"Open map","M    Map",152,314,240,48,Dark,Paper);
         open.onClick.AddListener(Toggle);
-        if (beach)
-        {
-            var button = Action(small,"Basket mode","B    Basket",152,372,240,48,Dark,Paper);
-            button.onClick.AddListener(carry.ToggleBasket);
-            mode = button.GetComponentInChildren<TMP_Text>();
-            sea = actor.GetComponent<SeaCleanup>();
-            if (sea)
-            {
-                var trip = Action(small,"Dive trip","G    Sea cleanup",152,430,240,48,Dark,Paper);
-                trip.onClick.AddListener(sea.Toggle);
-                diveStatus = trip.GetComponentInChildren<TMP_Text>();
-            }
-        }
         frame = Box(hud.transform,"Map border",0,0,0,0,Ink,10);
         viewport = Node(frame,"Map view",0,0,0,0);
         viewport.gameObject.AddComponent<RectMask2D>();
@@ -119,8 +105,62 @@ public sealed class CleanupMap : MonoBehaviour
         var parking = Box(viewport,"Pier parking",0,0,34,34,Paper,8);
         Label(parking,"P",0,0,32,32,26,Ink);
         ocean.Add((dive.Parking,parking));
-        foreach (var item in dive.Debris) ocean.Add((item,Marker(viewport,Coral,false)));
+        seaLitter = dive.Debris;
+        foreach (var item in seaLitter) ocean.Add((item,Marker(viewport,Coral,false)));
+        hotspot = Box(viewport,"Sea litter concentration",0,0,100,100,new Color32(255,174,28,86),50);
+        hotspot.SetSiblingIndex(1);
+        seaGuide = Box(frame,"Sea litter guide",0,0,236,42,Dark,16);
+        seaLabel = Label(seaGuide,"",0,0,226,38,20,Gold);
+        seaGuide.gameObject.SetActive(false);
+        hotspot.gameObject.SetActive(false);
         heading.SetAsLastSibling();
+    }
+
+    // Rank active dive sites by nearby debris. Break ties by sailing distance.
+    private void UpdateSeaGuide(float scale, Vector2 shift)
+    {
+        const float radius = 52;
+        int best = 0;
+        float distance = float.MaxValue;
+        Vector3 centre = default;
+        if (boat && boat.Driving)
+        {
+            foreach (var site in seaLitter)
+            {
+                if (!site || !site.gameObject.activeInHierarchy) continue;
+                int count = 0;
+                foreach (var other in seaLitter)
+                {
+                    if (other && other.gameObject.activeInHierarchy &&
+                        (Project(other.position)-Project(site.position)).sqrMagnitude <= radius*radius) count++;
+                }
+                float d = (Project(site.position)-Project(boat.transform.position)).magnitude;
+                if (count < best || (count == best && d >= distance)) continue;
+                best = count;
+                distance = d;
+                centre = site.position;
+            }
+        }
+        hotspot.gameObject.SetActive(best > 0);
+        seaGuide.gameObject.SetActive(best > 0);
+        if (best == 0) return;
+        var point = Project(centre)*scale + shift;
+        hotspot.sizeDelta = Vector2.one * (2*radius*scale);
+        hotspot.anchoredPosition = point;
+        if (expanded)
+        {
+            seaGuide.anchoredPosition = new Vector2(Mathf.Clamp(point.x,-580,580),Mathf.Clamp(point.y+65,-290,290));
+            seaLabel.SetText("Sea litter: {0} in 52 m",best);
+        }
+        else
+        {
+            seaGuide.anchoredPosition = new Vector2(0,123);
+            var delta = centre - boat.transform.position;
+            float angle = Vector3.SignedAngle(boat.transform.forward,Vector3.ProjectOnPlane(delta,Vector3.up),Vector3.up);
+            string direction = distance < 8 ? "Dive" : Mathf.Abs(angle)<23 ? "Ahead" :
+                Mathf.Abs(angle)>150 ? "Behind" : angle>0 ? "Right" : "Left";
+            seaLabel.text = $"Sea x{best}   {direction}   {Mathf.RoundToInt(distance)} m";
+        }
     }
 
     private static RectTransform Marker(Transform parent,Color color,bool bin)
@@ -142,7 +182,6 @@ public sealed class CleanupMap : MonoBehaviour
         canvas.sortingOrder = expanded ? 300 : 12;
         overview.gameObject.SetActive(expanded);
         small.gameObject.SetActive(!expanded);
-        frame.gameObject.SetActive(expanded);
         frame.anchorMin = frame.anchorMax = expanded ? Vector2.one*.5f : Vector2.zero;
         frame.anchoredPosition = expanded ? Vector2.zero : new Vector2(152,434);
         viewport.sizeDelta = expanded ? Large : Mini;
@@ -185,12 +224,6 @@ public sealed class CleanupMap : MonoBehaviour
         canvas.enabled = true;
         var kb = Keyboard.current;
         if (kb != null && (kb.mKey.wasPressedThisFrame || (expanded && kb.escapeKey.wasPressedThisFrame))) Toggle();
-        if (!expanded)
-        {
-            if (diveStatus) diveStatus.text = sea.Active ? $"G    Sea {sea.Collected}/{sea.Debris.Length}" : "G    Sea cleanup";
-            if (mode) mode.text = carry.BasketMode ? "B    Basket on" : "B    Use basket";
-            return;
-        }
         Vector2 extent = beach && expanded ? new Vector2(worldSize.y,worldSize.x) : worldSize;
         float fit = Mathf.Min(Large.x/extent.x,Large.y/extent.y);
         if (expanded && Mouse.current is Mouse mouse)
@@ -210,10 +243,10 @@ public sealed class CleanupMap : MonoBehaviour
             Vector2 limit = Vector2.Max(Vector2.zero,(extent*fit*zoom-Large)*.5f);
             pan = Vector2.Min(limit,Vector2.Max(-limit,pan));
         }
-        // Switch to the metro floor when underground.
-        bool below = metro && player.transform.position.y < -2.8f;
+        // Underground, the local view follows the metro. The overview always shows street-level objectives.
+        bool below = !expanded && metro && player.transform.position.y < -2.8f;
         mapImage.texture = below ? metro : surface;
-        float scale = expanded ? fit*zoom : 6f;
+        float scale = expanded ? fit*zoom : boat && boat.Driving ? 1.45f : 6f;
         var here = Project(player.transform.position)*scale;
         var shift = expanded ? pan : -here;
         photo.sizeDelta = worldSize*scale;
@@ -237,32 +270,24 @@ public sealed class CleanupMap : MonoBehaviour
             }
             if (pin.gameObject.activeSelf != show) pin.gameObject.SetActive(show);
         }
+        int ground = remaining;
         foreach (var (target,pin) in ocean)
         {
             bool show = target && target.gameObject.activeInHierarchy;
             if (show)
             {
                 bool parking = target == ocean[1].target;
-
+                if (!parking && target != ocean[0].target) remaining++;
                 pin.anchoredPosition = Project(target.position)*scale + shift;
                 if (parking) pin.anchoredPosition += Vector2.up*30;
                 show = viewport.rect.Contains(pin.anchoredPosition);
             }
             if (pin.gameObject.activeSelf != show) pin.gameObject.SetActive(show);
         }
-        if (!beach || !sea)
-        {
-            counter.SetText("{0} litter locations",remaining);
-            return;
-        }
-
-        // Count loose waste before viewport clipping. Carried items have no ground pin.
-        const int total = BeachLevelBootstrap.ZoneCount * BeachLevelBootstrap.WastePerZone;
-        // Turning off sea cleanup hides debris without collecting it.
-        int underwater = 0;
-        foreach (var debris in sea.Debris)
-            if (debris) underwater++;
-        counter.SetText("Beach on ground  {0}/{1}\nUnderwater left  {2}/{3}",
-            remaining, total, underwater, sea.Debris.Length);
+        if (hotspot) UpdateSeaGuide(scale,shift);
+        if (expanded && beach && seaLitter != null)
+            counter.SetText("Beach on ground  {0}/{1}\nUnderwater left  {2}/{3}",ground,
+                BeachLevelBootstrap.ZoneCount * BeachLevelBootstrap.WastePerZone,remaining-ground,seaLitter.Length);
+        else if (expanded) counter.SetText("{0} litter locations",remaining);
     }
 }

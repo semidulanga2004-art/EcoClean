@@ -22,7 +22,7 @@ public sealed class PuzzleChallengeStation : MonoBehaviour
 
     private void Update()
     {
-        if (CleanupMap.IsOpen) return;
+        if (Time.timeScale <= 0f) return;
         if (player == null) player = FindFirstObjectByType<PlayerMovement>();
         if (puzzleCentre == null) puzzleCentre = FindFirstObjectByType<PuzzleCentreController>();
         float distance = player ? Vector3.Distance(player.transform.position, transform.position) : float.MaxValue;

@@ -2,88 +2,44 @@ using UnityEngine;
 
 // Apply a two-bone reach after the humanoid walk cycle has animated the legs and torso.
 [DefaultExecutionOrder(100)]
-[DisallowMultipleComponent]
 [RequireComponent(typeof(Animator))]
 public sealed class LitterCarryPose : MonoBehaviour
 {
     private Animator rig;
-    private PlayerMovement player;
-    private WastePickupController pickup;
     private Transform actor;
-    private WasteItem previous;
-    private Renderer[] meshes;
-    private AnimatorCullingMode originalCulling;
     private float grip;
     private float width;
+    private bool carrying;
+    private Vector3 centre;
 
-    internal void Bind(WastePickupController controller, PlayerMovement owner)
+    private void Awake()
     {
         rig = GetComponent<Animator>();
-        pickup = controller;
-        player = owner;
-        actor = owner.transform;
+        rig.cullingMode = AnimatorCullingMode.AlwaysAnimate;
     }
 
-    // Sample the existing attachment after input. The Animator supplies a fresh pose
-    // every frame, so releasing the item immediately hands both arms back to it.
+    public void Reach(Transform player, Vector3 target, float halfWidth)
+    {
+        actor = player;
+        centre = target;
+        width = Mathf.Clamp(halfWidth, .11f, .24f);
+        carrying = true;
+    }
+
+    public void Release() => carrying = false;
+
     private void LateUpdate()
     {
-        if (Time.timeScale <= 0) return;
-        var item = pickup && pickup.isActiveAndEnabled ? pickup.HeldItem : null;
-        if (!item || !player || !player.isActiveAndEnabled || player.IsSwimming ||
-            !rig || !rig.isActiveAndEnabled || !rig.isHuman)
-        {
-            Release();
-            return;
-        }
-        if (previous != item)
-        {
-            if (meshes == null)
-            {
-                originalCulling = rig.cullingMode;
-                rig.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            }
-            previous = item;
-            meshes = item.GetComponentsInChildren<Renderer>();
-            grip = 0;
-        }
-        if (meshes.Length == 0 || !meshes[0]) return;
-        var bounds = meshes[0].bounds;
-        for (int i = 1; i < meshes.Length; i++)
-            if (meshes[i]) bounds.Encapsulate(meshes[i].bounds);
-
-        var right = actor.right;
-        width = Mathf.Clamp(Mathf.Abs(right.x) * bounds.extents.x +
-                            Mathf.Abs(right.z) * bounds.extents.z, .075f, .17f);
-        grip = Mathf.MoveTowards(grip, 1f, Time.deltaTime * 6f);
-        // Aim just under the near edge. Keep the wrists within reach on tall
-        // bottles whose rendered base is well below the collider centre.
-        var forward = actor.forward;
-        float depth = Mathf.Abs(forward.x) * bounds.extents.x +
-                      Mathf.Abs(forward.z) * bounds.extents.z;
-        var aim = bounds.center - forward * Mathf.Clamp(depth * .65f, .06f, .18f);
-        aim.y -= Mathf.Min(.105f, bounds.extents.y);
-        aim.y = Mathf.Max(aim.y, actor.position.y + .72f);
-        // Reach across to the fixed right-side attachment without moving the item.
+        if (!actor || !rig.isHuman || Time.timeScale <= 0 || (!carrying && grip <= 0)) return;
+        grip = Mathf.MoveTowards(grip, carrying ? 1 : 0, Time.deltaTime * 6f);
+        Vector3 offset = centre - actor.position;
+        Vector3 aim = actor.position + Vector3.up * Mathf.Max(.62f, offset.y) +
+                      Vector3.ClampMagnitude(Vector3.ProjectOnPlane(offset, Vector3.up), .63f);
         var spine = rig.GetBoneTransform(HumanBodyBones.Spine);
-        if (spine)
-        {
-            float tilt = Mathf.Clamp(13f + (1f - (aim.y - actor.position.y)) * 35f, 10, 24);
-            spine.rotation = Quaternion.AngleAxis(18 * grip, actor.up)
-                * Quaternion.AngleAxis(tilt * grip, right) * spine.rotation;
-        }
+        float bend = Mathf.Clamp01((1.05f - offset.y) * 1.8f);
+        if (spine) spine.rotation = Quaternion.AngleAxis(28 * bend * grip, actor.right) * spine.rotation;
         ReachArm(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, aim, -1);
         ReachArm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, aim, 1);
-    }
-
-    private void OnDisable() => Release();
-
-    private void Release()
-    {
-        if (rig && meshes != null) rig.cullingMode = originalCulling;
-        previous = null;
-        meshes = null;
-        grip = 0;
     }
 
     private void ReachArm(HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones hand, Vector3 aim, int side)
@@ -91,9 +47,8 @@ public sealed class LitterCarryPose : MonoBehaviour
         var shoulder = rig.GetBoneTransform(upper);
         var elbow = rig.GetBoneTransform(lower);
         var wrist = rig.GetBoneTransform(hand);
-        if (!shoulder || !elbow || !wrist) return;
         Vector3 outward = actor.right * side;
-        Vector3 target = aim + outward * width - actor.forward * .025f;
+        Vector3 target = aim + outward * width - actor.forward * .055f;
         Vector3 reach = target - shoulder.position;
         float a = Vector3.Distance(shoulder.position, elbow.position);
         float b = Vector3.Distance(elbow.position, wrist.position);

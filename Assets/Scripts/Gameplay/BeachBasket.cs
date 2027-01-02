@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 // The basket reserves the actual pickups until the station accepts them.
@@ -8,6 +8,7 @@ internal sealed class BeachBasket
     private const int Capacity = 5;
     private readonly SortingManager manager;
     private readonly Transform player, basket;
+    private readonly LitterCarryPose pose;
     private readonly List<Cargo> load = new(Capacity);
     private SortingBin unloading;
     private float elapsed;
@@ -25,10 +26,11 @@ internal sealed class BeachBasket
     internal bool HasRoom => load.Count < Capacity;
     internal bool Busy => unloading;
 
-    internal BeachBasket(SortingManager owner, Transform actor)
+    internal BeachBasket(SortingManager owner, Transform actor, LitterCarryPose arms)
     {
         manager = owner;
         player = actor;
+        pose = arms;
         var models = Object.FindFirstObjectByType<BeachModels>();
         basket = models.Model(null,"Beach collection bin",default,m=>{
             const int teal=0x03776B, rim=0xFFCF45;
@@ -49,19 +51,25 @@ internal sealed class BeachBasket
     }
 
     private static bool Matches(WasteItem item, SortingBin bin) =>
-        item.beachZone == bin.beachZone && item.category == bin.acceptsCategory;
+        item.category == bin.acceptsCategory;
+
+    internal bool AcceptsCargo(SortingBin bin)
+    {
+        foreach (var cargo in load)
+            if (Matches(cargo.item, bin)) return true;
+        return false;
+    }
 
     internal string Interact(WasteItem pickup, SortingBin bin, bool pressed, AudioSource effects, AudioClip sound)
     {
         if (Busy) return "Sorting " + unloading.acceptsCategory + "…";
-        string count = $"Basket   {load.Count}/{Capacity}";
+        string count = $"Basket  {load.Count}/{Capacity}";
         if (HasItems && bin)
         {
             int matches = 0;
             WasteItem example = load[0].item;
             foreach (var cargo in load)
             {
-                if (cargo.item.beachZone == bin.beachZone) example = cargo.item;
                 if (Matches(cargo.item,bin)) cargo.delay = matches++ * .1f;
             }
             if (matches > 0)
@@ -71,8 +79,8 @@ internal sealed class BeachBasket
             }
             if (!pickup || !HasRoom)
             {
-                if (pressed && example.beachZone == bin.beachZone) manager.Sort(example,bin);
-                return $"{count}    /    Use {BeachLevelBootstrap.ZoneNames[example.beachZone]} • {example.category}";
+                if (pressed) manager.Sort(example,bin);
+                return $"{count}    /    {example.category}";
             }
         }
 
@@ -94,13 +102,13 @@ internal sealed class BeachBasket
         }
         if (!HasItems) return "";
         var next = load[0].item;
-        string state = HasRoom ? "Collect more or sort" : "Full • Sort";
-        return $"Basket {load.Count}/{Capacity}    /    {state} at {BeachLevelBootstrap.ZoneNames[next.beachZone]} • {next.category}";
+        return $"{count}    /    {next.category}";
     }
 
     internal void Animate()
     {
         if (!HasItems) return;
+        if (pose) pose.Reach(player,basket.position+Vector3.up*.1f,.24f);
         if (unloading) elapsed += Time.deltaTime;
         bool pending = false;
         for (int i=load.Count-1;i>=0;i--)
@@ -139,6 +147,7 @@ internal sealed class BeachBasket
         if (!HasItems)
         {
             basket.gameObject.SetActive(false);
+            if (pose) pose.Release();
         }
     }
 

@@ -32,6 +32,9 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
     private bool cameraObstructed;
     private Vector3 positionSmoothVelocity;
     private float yaw;
+    private Boat vessel;
+    private float reverseView;
+    private PlayerMovement player;
     private int trackedTouchId = -1;
     private Vector2 lastTouchPosition;
     private bool blockTouchInputUntilRelease;
@@ -45,6 +48,7 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             return;
         }
 
+        player = target.GetComponentInParent<PlayerMovement>();
         Vector3 planarForward = Vector3.ProjectOnPlane(target.forward, Vector3.up);
         if (planarForward.sqrMagnitude > 0.0001f)
         {
@@ -64,12 +68,11 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             return;
         }
 
-        bool touchInputActive = ReadTouchOrbit();
-        if (!touchInputActive)
-        {
-            ReadMouseOrbit();
-        }
+        if (Time.timeScale <= 0f) return;
+        if ((!player || !player.MovementLocked) && !ReadTouchOrbit()) ReadMouseOrbit();
 
+        if (player && !player.enabled && !vessel) vessel = player.GetComponentInParent<Boat>();
+        reverseView = Mathf.MoveTowards(reverseView, vessel && vessel.Reversing ? 1 : 0, Time.deltaTime * 2.5f);
         Vector3 desiredPosition = GetDesiredPosition();
         Vector3 smoothed = Vector3.SmoothDamp(
             transform.position,
@@ -112,7 +115,9 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
         }
 
         bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        if (mouse.rightButton.isPressed && !pointerOverUi)
+        var keys = Keyboard.current;
+        bool freePointer = keys != null && (keys.leftAltKey.isPressed || keys.rightAltKey.isPressed);
+        if (!freePointer && !pointerOverUi && !mouse.leftButton.isPressed)
         {
             ApplyOrbitDelta(mouse.delta.ReadValue());
         }
@@ -246,7 +251,10 @@ public sealed class ThirdPersonCameraFollow : MonoBehaviour
             Mathf.Clamp((groundHeight + 0.25f - target.position.y) / safeDistance, -0.99f, 0.99f))
             * Mathf.Rad2Deg;
         float safeVerticalAngle = Mathf.Max(verticalAngle, minimumSafeAngle);
-        Quaternion orbitRotation = Quaternion.Euler(safeVerticalAngle, yaw, 0f);
+        float viewYaw = vessel && reverseView > 0
+            ? Mathf.LerpAngle(yaw, vessel.transform.eulerAngles.y + 180, Mathf.SmoothStep(0,1,reverseView))
+            : yaw;
+        Quaternion orbitRotation = Quaternion.Euler(safeVerticalAngle, viewYaw, 0f);
         Vector3 desiredPosition = target.position + orbitRotation * (Vector3.back * safeDistance);
 
         // Keep the camera above the Player root even if target height or orbit distance changes.

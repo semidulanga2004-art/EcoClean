@@ -37,6 +37,7 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         zoneManager = gameObject.AddComponent<BeachZoneManager>();
         zoneManager.Initialize(replayRequested);
         replayRequested = false;
+        gameObject.AddComponent<BeachModels>();
         CreateBins();
         Physics.SyncTransforms();
         CreateLitter();
@@ -263,11 +264,8 @@ public sealed class BeachLevelBootstrap : MonoBehaviour
         CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        // The Beach scene already has movement instructions in the upper-left.
-        // Keep the live score and cleanup progress below them so the two HUDs
-        // remain readable together at the reference resolution.
-        TMP_Text score = AddHudText(canvasObject.transform, "Score", new Vector2(30f, -155f), new Vector2(420f, 76f), 29f, TextAlignmentOptions.TopLeft);
-        TMP_Text progress = AddHudText(canvasObject.transform, "Beach Progress", new Vector2(30f, -240f), new Vector2(700f, 64f), 22f, TextAlignmentOptions.TopLeft);
+        TMP_Text score = AddHudText(canvasObject.transform, "Score", new Vector2(30f, -24f), new Vector2(420f, 76f), 29f, TextAlignmentOptions.TopLeft);
+        TMP_Text progress = AddHudText(canvasObject.transform, "Beach Progress", new Vector2(30f, -100f), new Vector2(700f, 64f), 22f, TextAlignmentOptions.TopLeft);
         TMP_Text feedback = AddHudText(canvasObject.transform, "Sorting Feedback", new Vector2(0f, 40f), new Vector2(780f, 70f), 24f, TextAlignmentOptions.Center);
         feedback.rectTransform.anchorMin = feedback.rectTransform.anchorMax = new Vector2(0.5f, 0f);
         feedback.rectTransform.pivot = new Vector2(0.5f, 0f);

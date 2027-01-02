@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,7 +13,6 @@ public sealed class BeachZoneManager : MonoBehaviour
     private Vector3[] zoneCenters;
     private EcoMatch3Puzzle puzzle;
     private PlayerMovement player;
-    private TMP_Text dayPhaseText;
     private int activeZone = -1;
     private readonly bool[] restored = new bool[ZoneCount];
     public bool IsReplay { get; private set; }
@@ -87,11 +85,11 @@ public sealed class BeachZoneManager : MonoBehaviour
 
     public void ReportSorted(int zone)
     {
-        if (zone < 0 || zone >= ZoneCount || zone != GetNextZoneToRestore() || sorted[zone] >= totals[zone]) return;
+        if (zone < 0 || zone >= ZoneCount || restored[zone] || sorted[zone] >= totals[zone]) return;
         sorted[zone]++;
         TotalSorted++;
         if (labels[zone] != null) labels[zone].text = BeachLevelBootstrap.ZoneNames[zone] + "  " + sorted[zone] + " / " + totals[zone];
-        if (sorted[zone] >= totals[zone])
+        if (sorted[zone] >= totals[zone] && zone == GetNextZoneToRestore())
         {
             stations[zone].SetActive(true);
             if (labels[zone] != null) labels[zone].text += " · RESTORE";
@@ -141,8 +139,6 @@ public sealed class BeachZoneManager : MonoBehaviour
         EventSystemGuard.Ensure();
         puzzle = canvasObject.AddComponent<EcoMatch3Puzzle>();
         puzzle.Initialize(this, canvasObject.transform);
-        dayPhaseText = CreateDayLabel(canvasObject.transform);
-        RefreshDayPhase();
     }
 
     public void FinishPuzzle(bool won)
@@ -150,13 +146,24 @@ public sealed class BeachZoneManager : MonoBehaviour
         if (!won || activeZone < 0) return;
         int completed = activeZone;
         restored[completed] = true;
-        if (!IsReplay) EcoProgressSave.CompleteZone(completed, SortingManager.Instance.CurrentScore, SortingManager.Instance.OvertimeLost);
+        if (!IsReplay)
+        {
+            // Unrestored zones respawn on reload. Do not bank those pickups twice.
+            int pending = 0;
+            for (int i = 0; i < ZoneCount; i++)
+                if (!restored[i]) pending += sorted[i];
+            int checkpoint = Mathf.Max(0, SortingManager.Instance.CurrentScore - SortingManager.Instance.DiveBonus - pending * SortingManager.PointsPerItem);
+            EcoProgressSave.CompleteZone(completed, checkpoint, SortingManager.Instance.OvertimeLost);
+        }
         if (markers[completed] != null) markers[completed].material.color = new Color(0.28f, 0.8f, 0.38f);
         labels[completed].text = BeachLevelBootstrap.ZoneNames[completed] + "  " + sorted[completed] + " / " + totals[completed];
         activeZone = -1;
-        RefreshDayPhase();
         int next = GetNextZoneToRestore();
-        if (next >= 0 && stations[next] != null && totals[next] > 0) stations[next].SetActive(true);
+        if (next >= 0 && stations[next] != null && totals[next] > 0)
+        {
+            stations[next].SetActive(true);
+            if (sorted[next] == totals[next]) labels[next].text = BeachLevelBootstrap.ZoneNames[next] + "  RESTORE";
+        }
         if (player != null) player.SetMovementLocked(false);
         if (SortingManager.Instance != null) SortingManager.Instance.CheckBeachCompletionAfterRestoration();
     }
@@ -164,34 +171,6 @@ public sealed class BeachZoneManager : MonoBehaviour
     public void ClosePuzzle()
     {
         if (player != null) player.SetMovementLocked(false);
-    }
-
-    private void RefreshDayPhase()
-    {
-        if (dayPhaseText == null) return;
-        int zone = GetNextZoneToRestore();
-        dayPhaseText.text = zone < 0
-            ? "FINAL BEACH SWEEP"
-            : $"AREA {zone + 1} / {ZoneCount}  ·  {BeachLevelBootstrap.ZoneNames[zone]} RESTORATION";
-    }
-
-    private static TMP_Text CreateDayLabel(Transform parent)
-    {
-        GameObject go = new GameObject("Beach Day Phase", typeof(RectTransform), typeof(TextMeshProUGUI));
-        go.transform.SetParent(parent, false);
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
-        rect.pivot = new Vector2(1f, 1f);
-        rect.anchoredPosition = new Vector2(-28f, -26f);
-        rect.sizeDelta = new Vector2(700f, 58f);
-        TMP_Text text = go.GetComponent<TMP_Text>();
-        if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
-        text.fontSize = 25f;
-        text.color = Color.white;
-        text.alignment = TextAlignmentOptions.Right;
-        text.outlineWidth = .16f;
-        text.outlineColor = Color.black;
-        return text;
     }
 }
 

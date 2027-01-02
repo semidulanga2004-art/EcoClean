@@ -44,7 +44,7 @@ public sealed class HiddenWasteCollectible : MonoBehaviour
 
     private void Update()
     {
-        if (CleanupMap.IsOpen) return;
+        if (Time.timeScale <= 0f) return;
         if (EcoProgressSave.HasFoundHiddenWaste(levelId)) { Destroy(gameObject); return; }
         if (player == null) player = FindFirstObjectByType<PlayerMovement>();
         if (puzzleCentre == null) puzzleCentre = FindFirstObjectByType<PuzzleCentreController>();

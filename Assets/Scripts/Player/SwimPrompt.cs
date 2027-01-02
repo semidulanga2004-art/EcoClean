@@ -12,7 +12,7 @@ public sealed class SwimPrompt : MonoBehaviour
     private void Update()
     {
         string message = null;
-        if (player != null && player.isActiveAndEnabled && player.IsSwimming)
+        if (player != null && !player.GetComponent<SeaCleanup>() && player.isActiveAndEnabled && player.IsSwimming)
         {
             message = player.IsDiving ? "Diving  •  Press C to come up"
                 : player.CanStandUp ? "Press Space to walk onto the beach"
