@@ -32,6 +32,7 @@ public sealed class Boat : MonoBehaviour
     private float speed;
     private bool showingPrompt;
     internal int SpeedKmh => Mathf.RoundToInt(Mathf.Abs(speed)*3.6f);
+    internal bool Reversing => driving && speed < -.15f;
     internal float Steering { get; private set; }
 
     internal void Park()
@@ -72,7 +73,11 @@ public sealed class Boat : MonoBehaviour
         }
 
         if (driving && mission && mission.AtBerth && Keyboard.current?.pKey.wasPressedThisFrame == true)
+        {
             Park();
+            Leave();
+            return;
+        }
 
         Vector3 feet = player.transform.position;
         // A swimmer can reach the bow or stern without reaching the driver's seat.

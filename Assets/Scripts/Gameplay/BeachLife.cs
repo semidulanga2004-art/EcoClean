@@ -16,7 +16,8 @@ public sealed class BeachLife : MonoBehaviour
     {
         internal Transform root;
         internal Vector3 centre;
-        internal float width, length, speed, phase, bob, roll;
+        internal float width, length, speed, phase, bob, roll, height, period, duration;
+        internal Transform spray;
     }
 
     private struct Joint
@@ -26,12 +27,19 @@ public sealed class BeachLife : MonoBehaviour
         internal float speed, amount, phase;
     }
 
-    private Transform Circuit(string label,Vector3 centre,float width,float length,float speed,float phase,float bob,float roll)
+    private Transform Circuit(string label,Vector3 centre,float width,float length,float speed,float phase,float bob,float roll, float height=0,float period=0,float duration=0)
     {
         var root = new GameObject(label).transform;
         root.SetParent(transform,false);
         routes.Add(new Route { root=root, centre=centre, width=width, length=length,
-            speed=speed, phase=phase, bob=bob, roll=roll });
+            speed=speed, phase=phase, bob=bob, roll=roll, height=height, period=period, duration=duration,
+            spray=height>0 ? art.Model(transform,"Breach spray",default,m=>{
+                for(int i=0;i<14;i++)
+                {
+                    Vector3 dir=Quaternion.Euler(0,i*137,0)*Vector3.forward;
+                    m.Oval(dir*(.6f+i%4*.17f)+Vector3.up*(.14f+i%3*.18f),new(.18f,.29f,.18f),Foam);
+                }
+            }) : null });
         return root;
     }
 
@@ -49,6 +57,25 @@ public sealed class BeachLife : MonoBehaviour
             float wave=t*1.7f+r.phase;
             Vector3 p=r.centre+new Vector3(r.width*Mathf.Cos(a),r.bob*Mathf.Sin(wave),r.length*Mathf.Sin(a));
             var heading=new Vector3(-r.width*Mathf.Sin(a),0,r.length*Mathf.Cos(a))*Mathf.Sign(r.speed);
+            if (r.height>0)
+            {
+                float dt=Mathf.Repeat(t+r.phase*3,r.period)-r.period*.5f;
+                float u=dt*2/r.duration;
+                if (Mathf.Abs(u)<1)
+                {
+                    // Ease into the leap and follow the tangent back down to swimming depth.
+                    float lift=1-u*u;
+                    p.y+=r.height*lift*lift;
+                    heading.y=-8*r.height*u*lift/r.duration;
+                }
+                float splash=Mathf.Clamp01(1-Mathf.Abs(p.y)/.85f);
+                r.spray.gameObject.SetActive(splash>0);
+                if(splash>0)
+                {
+                    r.spray.position=new Vector3(p.x,0,p.z);
+                    r.spray.localScale=Vector3.one*((r.height>4?2.4f:1)*splash);
+                }
+            }
             r.root.SetPositionAndRotation(p,Quaternion.LookRotation(heading)*Quaternion.Euler(0,0,r.roll*Mathf.Cos(wave)));
         }
         foreach(var j in joints)
@@ -103,7 +130,12 @@ public sealed class BeachLife : MonoBehaviour
             Turtle(i);
             Octopus(i);
         }
-        for(int i=0;i<2;i++) Whale(i);
+        for(int i=0;i<2;i++)
+        {
+            Whale(i);
+            TourBoat(i);
+            for(int j=0;j<3;j++) Dolphin(i,j);
+        }
         for(int i=0;i<9;i++) Shoal(i);
         Update();
         return dock;
@@ -265,9 +297,67 @@ public sealed class BeachLife : MonoBehaviour
         }
     }
 
+    private void Dolphin(int pod,int index)
+    {
+        const int blue=0x407DA1;
+        var root=Circuit("Dolphin",new(108,-1.55f,pod==0?-74:80),
+            16+index*1.7f,34+index*2,.28f,pod*2+index*.23f,.09f,5,3.75f,6.7f,2.45f);
+        art.Model(root,"Bottlenose",default,m=>{
+            m.Oval(default,new(.67f,.7f,1.94f),blue);
+            m.Oval(new(0,-.14f,.14f),new(.61f,.47f,1.68f),Foam);
+            m.Oval(new(0,.04f,.66f),new(.55f,.52f,.7f),blue);
+            m.Oval(new(0,-.09f,1),new(.24f,.16f,.64f),blue);
+            m.Rod(new(0,.25f,0),new(0,.69f,-.27f),.128f,blue,.08f,7,1.65f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                m.Oval(new(.253f*s,.04f,.75f),Vector3.one*.072f,Ink);
+                m.Rod(new(.24f*s,-.09f,.28f),new(.68f*s,-.31f,-.16f),.114f,blue,.08f);
+            }
+        });
+        var tail=art.Model(root,"Dolphin flukes",new(0,0,-.61f),m=>{
+            m.Rod(default,new(0,0,-.74f),.24f,blue,.32f);
+            for(int s=-1;s<=1;s+=2)
+                m.Oval(new(.21f*s,0,-.77f),new(.56f,.075f,.23f),blue,0,s*24);
+        });
+        Swing(tail,Vector3.right,17,5.6f,index);
+    }
+
+    private void TourBoat(int i)
+    {
+        // The port rail faces the pod on this counterclockwise route.
+        var ship=Circuit("Wildlife tour",new(108,0,i==0?-74:80),28,48,.095f,i*2,.08f,1.4f);
+        art.Model(ship,"Observation vessel",default,m=>{
+            m.Rod(new(0,-.48f,0),new(0,.85f,0),1.58f,Ink,1.25f,16,2.95f);
+            m.Rod(new(0,.85f,0),new(0,1.03f,0),2,Coral,1,16,2.95f);
+            m.Rod(new(0,1.03f,0),new(0,1.21f,0),2,Cream,1,16,2.95f);
+            m.Box(new(.55f,2.08f,-.65f),new(1.55f,1.8f,4.1f),Cream);
+            m.Box(new(.55f,2.51f,-.65f),new(1.59f,.66f,4.14f),Ink);
+            m.Box(new(.55f,3.05f,-.65f),new(1.96f,.2f,4.5f),Sea);
+            m.Rod(new(.5f,3,0),new(.5f,4.28f,0),.047f,Ink);
+            m.Box(new(.5f,4,-.38f),new(.05f,.42f,.8f),Sun);
+            Vector3 Rail(int n)=>new(1.9f*Mathf.Cos(n*Mathf.PI/12),2.08f,5.6f*Mathf.Sin(n*Mathf.PI/12));
+            for(int n=0;n<24;n++)
+            {
+                m.Rod(Rail(n),Rail(n+1),.044f,Cream);
+                m.Rod(Rail(n),Rail(n)-Vector3.up*.9f,.034f,Cream);
+            }
+        });
+        int[] shirts={Coral,Sun,Sea,0xAA56E8,Green,Cream};
+        for(int j=0;j<shirts.Length;j++)
+        {
+            var guest=new GameObject("Whale watcher").transform;
+            guest.SetParent(ship,false);
+            float z=(j-2.5f)*1.22f;
+            guest.localPosition=new(-1.42f+.038f*z*z,1.21f,z);
+            guest.localRotation=Quaternion.Euler(0,-90+z*5,0);
+            Person(guest,true,shirts[j],j);
+        }
+        Wake(ship,-5.4f,1.8f);
+    }
+
     private void Whale(int i)
     {
-        var root=Circuit("Whale",new(141,-4.9f,i==0?-74:80),17,48,.085f,i*2,1,4);
+        var root=Circuit("Whale",new(108,-3.5f,i==0?-74:80),11,28,.16f,i*2,.18f,4,6,15,3.8f);
         const int slate=0x325677;
         art.Model(root,"Humpback",default,m=>{
             m.Oval(default,new(2.85f,2.59f,8.4f),slate);

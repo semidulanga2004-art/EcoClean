@@ -13,6 +13,9 @@ public sealed class CleanupMap : MonoBehaviour
     private SortingManager manager;
     private PlayerMovement player;
     private Boat boat;
+    private RectTransform hotspot, seaGuide;
+    private Transform[] seaLitter;
+    private TMP_Text seaLabel;
     // Boarding disables walking, but the driver still needs navigation.
     private bool MapBlocked => boat && boat.Driving
         ? Time.timeScale <= 0 || player.MovementLocked
@@ -101,8 +104,62 @@ public sealed class CleanupMap : MonoBehaviour
         var parking = Box(viewport,"Pier parking",0,0,34,34,Paper,8);
         Label(parking,"P",0,0,32,32,26,Ink);
         ocean.Add((dive.Parking,parking));
-        foreach (var item in dive.Debris) ocean.Add((item,Marker(viewport,Coral,false)));
+        seaLitter = dive.Debris;
+        foreach (var item in seaLitter) ocean.Add((item,Marker(viewport,Coral,false)));
+        hotspot = Box(viewport,"Sea litter concentration",0,0,100,100,new Color32(255,174,28,86),50);
+        hotspot.SetSiblingIndex(1);
+        seaGuide = Box(frame,"Sea litter guide",0,0,236,42,Dark,16);
+        seaLabel = Label(seaGuide,"",0,0,226,38,20,Gold);
+        seaGuide.gameObject.SetActive(false);
+        hotspot.gameObject.SetActive(false);
         heading.SetAsLastSibling();
+    }
+
+    // Rank active dive sites by nearby debris. Break ties by sailing distance.
+    private void UpdateSeaGuide(float scale, Vector2 shift)
+    {
+        const float radius = 52;
+        int best = 0;
+        float distance = float.MaxValue;
+        Vector3 centre = default;
+        if (boat && boat.Driving)
+        {
+            foreach (var site in seaLitter)
+            {
+                if (!site || !site.gameObject.activeInHierarchy) continue;
+                int count = 0;
+                foreach (var other in seaLitter)
+                {
+                    if (other && other.gameObject.activeInHierarchy &&
+                        (Project(other.position)-Project(site.position)).sqrMagnitude <= radius*radius) count++;
+                }
+                float d = (Project(site.position)-Project(boat.transform.position)).magnitude;
+                if (count < best || (count == best && d >= distance)) continue;
+                best = count;
+                distance = d;
+                centre = site.position;
+            }
+        }
+        hotspot.gameObject.SetActive(best > 0);
+        seaGuide.gameObject.SetActive(best > 0);
+        if (best == 0) return;
+        var point = Project(centre)*scale + shift;
+        hotspot.sizeDelta = Vector2.one * (2*radius*scale);
+        hotspot.anchoredPosition = point;
+        if (expanded)
+        {
+            seaGuide.anchoredPosition = new Vector2(Mathf.Clamp(point.x,-580,580),Mathf.Clamp(point.y+65,-290,290));
+            seaLabel.SetText("Sea litter: {0} in 52 m",best);
+        }
+        else
+        {
+            seaGuide.anchoredPosition = new Vector2(0,123);
+            var delta = centre - boat.transform.position;
+            float angle = Vector3.SignedAngle(boat.transform.forward,Vector3.ProjectOnPlane(delta,Vector3.up),Vector3.up);
+            string direction = distance < 8 ? "Dive" : Mathf.Abs(angle)<23 ? "Ahead" :
+                Mathf.Abs(angle)>150 ? "Behind" : angle>0 ? "Right" : "Left";
+            seaLabel.text = $"Sea x{best}   {direction}   {Mathf.RoundToInt(distance)} m";
+        }
     }
 
     private static RectTransform Marker(Transform parent,Color color,bool bin)
@@ -187,7 +244,7 @@ public sealed class CleanupMap : MonoBehaviour
         // Underground, the local view follows the metro. The overview always shows street-level objectives.
         bool below = !expanded && metro && player.transform.position.y < -2.8f;
         mapImage.texture = below ? metro : surface;
-        float scale = expanded ? fit*zoom : 6f;
+        float scale = expanded ? fit*zoom : boat && boat.Driving ? 1.45f : 6f;
         var here = Project(player.transform.position)*scale;
         var shift = expanded ? pan : -here;
         photo.sizeDelta = worldSize*scale;
@@ -224,6 +281,7 @@ public sealed class CleanupMap : MonoBehaviour
             }
             if (pin.gameObject.activeSelf != show) pin.gameObject.SetActive(show);
         }
+        if (hotspot) UpdateSeaGuide(scale,shift);
         if (expanded) counter.SetText("{0} litter locations",remaining);
     }
 }

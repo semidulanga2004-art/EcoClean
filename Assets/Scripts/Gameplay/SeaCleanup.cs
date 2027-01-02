@@ -27,7 +27,10 @@ public sealed class SeaCleanup : MonoBehaviour
     private RectTransform panel;
     private TMP_Text hint, status;
     private AudioSource sound;
-    private AudioClip pickup;
+    private AudioClip pickup, splash;
+    private AudioSource surf, underwater;
+    private float surfVolume, diveMix;
+    private float lastSplash = -10;
     private int collected;
     private int delivered;
     private int InBag => collected - delivered;
@@ -48,6 +51,20 @@ public sealed class SeaCleanup : MonoBehaviour
         outfit = gameObject.AddComponent<DiveOutfit>();
         outfit.Build(vessel.transform, player);
         sound = gameObject.AddComponent<AudioSource>();
+        splash = Resources.Load<AudioClip>("DiveSplash");
+        underwater = gameObject.AddComponent<AudioSource>();
+        underwater.playOnAwake = false;
+        underwater.loop = true;
+        underwater.volume = 0;
+        underwater.clip = Resources.Load<AudioClip>("Underwater");
+        foreach (var source in FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
+        {
+            if (source.gameObject.scene != gameObject.scene || !source.loop ||
+                !source.clip || source.clip.name != "Beach surf") continue;
+            surf = source;
+            surfVolume = source.volume;
+            break;
+        }
         pickup = Resources.Load<AudioClip>("WastePickup");
         var models = FindFirstObjectByType<BeachModels>();
         Parking = models.gameObject.AddComponent<BeachLife>().Build(models,vessel);
@@ -112,6 +129,32 @@ public sealed class SeaCleanup : MonoBehaviour
         return Dock;
     }
 
+    private void LateUpdate()
+    {
+        if (!player || !underwater || !underwater.clip || Time.timeScale <= 0f) return;
+        float target = player.IsDiving ? 1f : 0f;
+        if (target == diveMix) return;
+
+        // Keep the surf running silently so it resumes naturally on surfacing.
+        if (diveMix == 0f) underwater.Play();
+        diveMix = Mathf.MoveTowards(diveMix, target, Time.deltaTime / .65f);
+        float mix = Mathf.SmoothStep(0f, 1f, diveMix);
+        underwater.volume = .55f * mix;
+        if (surf) surf.volume = surfVolume * (1f - mix);
+        if (diveMix == 0f) underwater.Stop();
+    }
+
+    private void OnDisable()
+    {
+        if (surf) surf.volume = surfVolume;
+        if (underwater)
+        {
+            underwater.Stop();
+            underwater.volume = 0f;
+        }
+        diveMix = 0f;
+    }
+
     private void Update()
     {
         if (!boat || !panel) return;
@@ -123,7 +166,8 @@ public sealed class SeaCleanup : MonoBehaviour
         }
         var kb = Keyboard.current;
         bool use = kb != null && kb.eKey.wasPressedThisFrame;
-        if (HandlingBag || NearBoat) WastePickupController.ReserveInteraction();
+        // Boarding is unavailable with shore cargo. Leave E free for pier bins.
+        if (HandlingBag || (NearBoat && (!shore || !shore.HasItem))) WastePickupController.ReserveInteraction();
         if (boat.Driving)
         {
             if (stage == Stage.Ready && kb != null && kb.gKey.wasPressedThisFrame)
@@ -131,7 +175,7 @@ public sealed class SeaCleanup : MonoBehaviour
                 if (TryLanding(out var landing)) { StartCoroutine(Jump(landing)); return; }
                 Tell("Move into open water before jumping");
             }
-            string nav = AtBerth ? "P   Park   /   Hold E to leave" : "P   Pier   " + Guide(Berth);
+            string nav = AtBerth ? "P   Park and unload" : "P   Pier   " + Guide(Berth);
             string action = stage == Stage.Ready ? (InBag > 0 ? $"Bag {InBag} • G Dive" : "G   Dive") : stage == Stage.Loaded ? "Bag aboard" : "Sea cleared";
             Show("WASD   Steer     /     Space   Brake     /     "+boat.SpeedKmh+" km/h",action+"      |      "+nav);
             return;
@@ -171,7 +215,7 @@ public sealed class SeaCleanup : MonoBehaviour
             }
             if (!player.IsDiving)
             {
-                Show(title,NearBoat ? "Hold E to board   /   C to dive" : InBag > 0 ?
+                Show(title,NearBoat ? (InBag > 0 ? "Hold E to load bag and board" : "Hold E to board   /   C to dive") : InBag > 0 ?
                     "C   Dive   /   Return to boat   " + Guide(boat.transform.position) : "C   Dive to the seabed");
                 return;
             }
@@ -195,7 +239,7 @@ public sealed class SeaCleanup : MonoBehaviour
             }
             return;
         }
-        if (NearBoat) Show("DIVE BOAT","Hold E to board");
+        if (NearBoat && (!shore || !shore.HasItem)) Show("DIVE BOAT","Hold E to board");
         else if (stage == Stage.Ready && !player.IsSwimming && Vector3.Distance(transform.position,Dock)<16)
             Show("DIVE BOAT","Walk to the end of the pier    /    "+Guide(boat.transform.position));
         else if (player.IsSwimming) Show(player.IsDiving ? "UNDERWATER" : "SWIMMING",
@@ -234,6 +278,13 @@ public sealed class SeaCleanup : MonoBehaviour
         return false;
     }
 
+    private void Splash()
+    {
+        if (!splash || Time.time - lastSplash <= 1f) return;
+        sound.PlayOneShot(splash);
+        lastSplash = Time.time;
+    }
+
     private IEnumerator Jump(Vector3 water)
     {
         stage = Stage.Jump;
@@ -249,11 +300,13 @@ public sealed class SeaCleanup : MonoBehaviour
         for (float t=0;t<1;t+=Time.deltaTime/.96f)
         {
             transform.position = Vector3.Lerp(start,end,t)+Vector3.up*(5f*t*(1-t));
+            if (t > .5f && transform.position.y <= water.y) Splash();
             outfit.JumpPhase = t;
             yield return null;
         }
         transform.position = end;
         outfit.JumpPhase = 0;
+        Splash();
         player.EnterSea();
         player.GetComponent<CharacterController>().enabled = true;
         player.enabled = true;

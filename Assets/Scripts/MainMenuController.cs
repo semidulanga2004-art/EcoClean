@@ -34,7 +34,7 @@ public class MainMenuController : MonoBehaviour
         if (!menuMusic)
             menuMusic = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/MenuMeadow.wav");
         if (!buttonSound)
-            buttonSound = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/MenuTap.wav");
+            buttonSound = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Resources/MenuTap.wav");
 #endif
         if (!menuMusic || !buttonSound)
             Debug.LogWarning("Main menu music or button sound is missing.", this);

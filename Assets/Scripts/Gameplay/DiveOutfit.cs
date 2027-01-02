@@ -8,6 +8,7 @@ public sealed class DiveOutfit : MonoBehaviour
     private PlayerMovement player;
     private Animator rig;
     private Boat vessel;
+    private float lookBack;
     private Transform hips, head, chest, bag, rack, mask;
     private readonly List<Transform> gear = new();
     private readonly Dictionary<int,Material> materials = new();
@@ -141,7 +142,13 @@ public sealed class DiveOutfit : MonoBehaviour
         if (vessel && vessel.Driving)
         {
             float steer = vessel.Steering;
-            chest.rotation = Quaternion.AngleAxis(steer*10,transform.forward)*chest.rotation;
+            lookBack = Mathf.MoveTowards(lookBack,vessel.Reversing ? 1 : 0,Time.deltaTime*3.2f);
+            float turn = Mathf.SmoothStep(0,1,lookBack);
+            // Turn over the right shoulder while the left hand keeps steering.
+            hips.rotation = Quaternion.AngleAxis(16*turn,transform.up)*hips.rotation;
+            chest.rotation = Quaternion.AngleAxis(43*turn,transform.up)*
+                Quaternion.AngleAxis(steer*10,transform.forward)*chest.rotation;
+            head.rotation = Quaternion.AngleAxis(73*turn,transform.up)*head.rotation;
             for(int side=-1;side<=1;side+=2)
             {
                 var upper = side<0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm;
@@ -149,11 +156,13 @@ public sealed class DiveOutfit : MonoBehaviour
                 var hand = side<0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
                 Vector3 grip = vessel.transform.TransformPoint(new Vector3(0,1.23f,-.14f) +
                     Quaternion.Euler(0,0,-steer*48)*Vector3.right*(side*.23f));
+                if (side>0) grip = Vector3.Lerp(grip,vessel.transform.TransformPoint(.39f,.96f,-.91f),turn);
                 Aim(upper,lower,grip-rig.GetBoneTransform(upper).position-Vector3.up*.18f,1);
                 Aim(lower,hand,grip-rig.GetBoneTransform(lower).position,1);
             }
             return;
         }
+        lookBack = 0;
         bool swimming = player.enabled && player.IsSwimming;
         blend = player.enabled ? Mathf.MoveTowards(blend, swimming?1:0, Time.deltaTime*4) : 0;
         if (bag.gameObject.activeSelf && bag.parent == hips && !player.ScubaEquipped && player.enabled && !swimming)

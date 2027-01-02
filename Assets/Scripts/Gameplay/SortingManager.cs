@@ -280,6 +280,7 @@ public sealed class SortingManager : MonoBehaviour
             }
             pickup = gameObject.AddComponent<WastePickupController>();
             pickup.Initialize(this, player, effects);
+            gameObject.AddComponent<GameplayPause>().Initialize(this, player);
             gameObject.AddComponent<CleanupMap>().Initialize(this, player);
         }
         if (feedbackText) feedbackText.text = CarryEnabled ? "" : "Select waste, then select a bin.";
@@ -353,15 +354,9 @@ public sealed class SortingManager : MonoBehaviour
             }
         }
 
-        if (bin.area != selectedWaste.area)
+        if (!beachLevel && bin.area != selectedWaste.area)
         {
             if (feedbackText != null) feedbackText.text = "Use the sorting station in this area.";
-            return false;
-        }
-
-        if (beachLevel && bin.beachZone != selectedWaste.beachZone)
-        {
-            if (feedbackText != null) feedbackText.text = "Use a sorting station in this zone.";
             return false;
         }
 

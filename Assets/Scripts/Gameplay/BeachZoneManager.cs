@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,7 +13,6 @@ public sealed class BeachZoneManager : MonoBehaviour
     private Vector3[] zoneCenters;
     private EcoMatch3Puzzle puzzle;
     private PlayerMovement player;
-    private TMP_Text dayPhaseText;
     private int activeZone = -1;
     private readonly bool[] restored = new bool[ZoneCount];
     public bool IsReplay { get; private set; }
@@ -141,8 +139,6 @@ public sealed class BeachZoneManager : MonoBehaviour
         EventSystemGuard.Ensure();
         puzzle = canvasObject.AddComponent<EcoMatch3Puzzle>();
         puzzle.Initialize(this, canvasObject.transform);
-        dayPhaseText = CreateDayLabel(canvasObject.transform);
-        RefreshDayPhase();
     }
 
     public void FinishPuzzle(bool won)
@@ -162,7 +158,6 @@ public sealed class BeachZoneManager : MonoBehaviour
         if (markers[completed] != null) markers[completed].material.color = new Color(0.28f, 0.8f, 0.38f);
         labels[completed].text = BeachLevelBootstrap.ZoneNames[completed] + "  " + sorted[completed] + " / " + totals[completed];
         activeZone = -1;
-        RefreshDayPhase();
         int next = GetNextZoneToRestore();
         if (next >= 0 && stations[next] != null && totals[next] > 0)
         {
@@ -176,35 +171,6 @@ public sealed class BeachZoneManager : MonoBehaviour
     public void ClosePuzzle()
     {
         if (player != null) player.SetMovementLocked(false);
-    }
-
-    private void RefreshDayPhase()
-    {
-        if (dayPhaseText == null) return;
-        int day = 1;
-        for (int i = 0; i < ZoneCount; i++) if (restored[i]) day++;
-        day = Mathf.Min(day, 4);
-        string[] phases = { "SHORELINE RESTORATION", "PICNIC COVE RESTORATION", "FISHING PIER RESTORATION", "FINAL BEACH SWEEP" };
-        dayPhaseText.text = "DAY " + day + " / 4  ·  " + phases[day - 1];
-    }
-
-    private static TMP_Text CreateDayLabel(Transform parent)
-    {
-        GameObject go = new GameObject("Beach Day Phase", typeof(RectTransform), typeof(TextMeshProUGUI));
-        go.transform.SetParent(parent, false);
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
-        rect.pivot = new Vector2(1f, 1f);
-        rect.anchoredPosition = new Vector2(-28f, -26f);
-        rect.sizeDelta = new Vector2(700f, 58f);
-        TMP_Text text = go.GetComponent<TMP_Text>();
-        if (TMP_Settings.defaultFontAsset != null) text.font = TMP_Settings.defaultFontAsset;
-        text.fontSize = 25f;
-        text.color = Color.white;
-        text.alignment = TextAlignmentOptions.Right;
-        text.outlineWidth = .16f;
-        text.outlineColor = Color.black;
-        return text;
     }
 }
 

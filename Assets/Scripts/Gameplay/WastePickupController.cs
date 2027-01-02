@@ -136,20 +136,17 @@ public sealed class WastePickupController : MonoBehaviour
         if (!held)
         {
             var item = Nearest(items);
-            prompt.text = item ? "Press E to pick up   /   " + item.category : "";
+            prompt.text = item ? "E   Collect " + item.category : "";
             if (!pressed || !item) return;
             Take(item);
             pressed = false;
         }
 
         var bin = Nearest(bins);
-        string zone = gameObject.scene.name == "Beach" ? BeachLevelBootstrap.ZoneNames[held.beachZone] + "   /   " : "";
-        prompt.text = zone + "Carrying " + held.category + "   /   E at the matching bin";
-        if (bin && held.beachZone != bin.beachZone)
-            prompt.text = "Take " + held.category + " to the bins at " + BeachLevelBootstrap.ZoneNames[held.beachZone];
-        if (!pressed || !bin || lift < 1f) return;
-        if (bin.acceptsCategory != held.category || bin.area != held.area ||
-            bin.beachZone != held.beachZone || bin.cityZone != held.cityZone)
+        prompt.text = bin && MatchesHeld(bin) ? $"E   Sort {held.category}" : held.category.ToString();
+        // A second press during the lift can start the throw from its current position.
+        if (!pressed || !bin) return;
+        if (!MatchesHeld(bin))
         {
             // Keep the item in hand. The manager owns wrong-bin penalties and area hints.
             manager.Sort(held, bin);
@@ -207,10 +204,14 @@ public sealed class WastePickupController : MonoBehaviour
         held.transform.SetPositionAndRotation(centre - rotation * (centreOffset * scaleFactor), rotation);
     }
 
+    private bool MatchesHeld(SortingBin bin) => held && held.category == bin.acceptsCategory &&
+        held.area == bin.area && held.cityZone == bin.cityZone;
+
     private T Nearest<T>(T[] candidates) where T : MonoBehaviour
     {
         Vector3 origin = player.transform.position + Vector3.up * 1.05f;
         float best = reach * reach;
+        bool foundMatch = false;
         T nearest = null;
         foreach (T candidate in candidates)
         {
@@ -221,12 +222,18 @@ public sealed class WastePickupController : MonoBehaviour
             var delta = point - origin;
             if (Mathf.Abs(delta.y) > 2.1f) continue;
             float distance = delta.x * delta.x + delta.z * delta.z;
-            if (distance >= best || (candidate is WasteItem item && !manager.CanCollect(item))) continue;
+            if (distance > reach * reach || (candidate is WasteItem item && !manager.CanCollect(item))) continue;
+            // Prefer a reachable matching bin even when a different bin is closer.
+            bool matches = candidate is SortingBin bin && (basket != null
+                ? basket.AcceptsCargo(bin)
+                : MatchesHeld(bin));
+            if ((foundMatch && !matches) || (matches == foundMatch && distance > best)) continue;
             // Aim above ground clutter. Keep tall walls and solid scenery blocking interaction.
             Vector3 aim = point;
             aim.y = Mathf.Max(point.y + .15f, origin.y - .25f);
             if (Physics.Linecast(origin, aim, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 && !hit.transform.IsChildOf(candidate.transform) && !hit.transform.IsChildOf(player.transform)) continue;
+            foundMatch = matches;
             best = distance;
             nearest = candidate;
         }
