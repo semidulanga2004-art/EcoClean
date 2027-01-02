@@ -412,7 +412,7 @@ public sealed class SortingManager : MonoBehaviour
         {
             area2Complete = true;
             GameRunProgress.CompleteBeach(score, beachZones.TotalSorted, totalArea1, OvertimeLost);
-            if (feedbackText != null) feedbackText.text = "Beach cleaned! Final results are ready.";
+            if (feedbackText != null) feedbackText.text = "Beach cleaned! Returning to the World Map.";
             ShowFinalCompletion("BEACH CLEANED!", "Wonderful work! The whole coastline is clean.", "WorldMap");
             return;
         }

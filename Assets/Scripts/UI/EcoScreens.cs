@@ -50,7 +50,7 @@ internal static class EcoScreens
         Place(panel,-345,0,754,754);
         Surface(panel,Paper,42);
         var title = Text(panel,"TitleText",0,277,648,94,75,Pine);
-        title.text = "Eco Clean";
+        title.text = "EcoClean";
         var body = Text(title.transform,"BriefingText",0,-144,628,170,29,Ink,false);
         // The typewriter reads the same serialized message at startup.
         body.lineSpacing = 4;

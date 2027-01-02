@@ -109,6 +109,7 @@ public sealed class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        if (CleanupMap.IsOpen) return;
         if (movementLocked || Time.timeScale <= 0f)
         {
             UpdateAnimator(0f);

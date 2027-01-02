@@ -12,6 +12,7 @@ public sealed class CleanupMap : MonoBehaviour
     private readonly List<(Transform target, RectTransform pin)> ocean = new();
     private SortingManager manager;
     private PlayerMovement player;
+    internal static bool IsOpen { get; private set; }
     private Boat boat;
     private RectTransform hotspot, seaGuide;
     private Transform[] seaLitter;
@@ -58,7 +59,7 @@ public sealed class CleanupMap : MonoBehaviour
         shade.color = new Color32(3,25,33,192);
         var card = Box(overview,"Atlas",0,0,1456,830,Dark,32);
         Label(card,level.ToUpperInvariant()+"  /  CLEANUP MAP",-465,371,480,58,34,Paper,true,TextAlignmentOptions.Left);
-        counter = Label(card,"",-25,371,320,54,27,Gold);
+        counter = Label(card,"",-25,371,320,54,beach ? 21 : 27,Gold);
         Label(card,"Scroll to zoom    /    Drag to pan",355,371,360,48,21,Mint);
         Action(card,"Close map","Close",630,371,152,54,Gold,Ink).onClick.AddListener(Toggle);
         Key(card,-622,"You",Blue);
@@ -178,7 +179,7 @@ public sealed class CleanupMap : MonoBehaviour
 
     private void Layout()
     {
-        canvas.sortingOrder = expanded ? 60 : 12;
+        canvas.sortingOrder = expanded ? 300 : 12;
         overview.gameObject.SetActive(expanded);
         small.gameObject.SetActive(!expanded);
         frame.anchorMin = frame.anchorMax = expanded ? Vector2.one*.5f : Vector2.zero;
@@ -195,6 +196,7 @@ public sealed class CleanupMap : MonoBehaviour
     {
         if (!expanded && MapBlocked) return;
         expanded = !expanded;
+        IsOpen = expanded;
         if (expanded)
         {
             previousSpeed = Time.timeScale;
@@ -268,6 +270,7 @@ public sealed class CleanupMap : MonoBehaviour
             }
             if (pin.gameObject.activeSelf != show) pin.gameObject.SetActive(show);
         }
+        int ground = remaining;
         foreach (var (target,pin) in ocean)
         {
             bool show = target && target.gameObject.activeInHierarchy;
@@ -282,6 +285,9 @@ public sealed class CleanupMap : MonoBehaviour
             if (pin.gameObject.activeSelf != show) pin.gameObject.SetActive(show);
         }
         if (hotspot) UpdateSeaGuide(scale,shift);
-        if (expanded) counter.SetText("{0} litter locations",remaining);
+        if (expanded && beach && seaLitter != null)
+            counter.SetText("Beach on ground  {0}/{1}\nUnderwater left  {2}/{3}",ground,
+                BeachLevelBootstrap.ZoneCount * BeachLevelBootstrap.WastePerZone,remaining-ground,seaLitter.Length);
+        else if (expanded) counter.SetText("{0} litter locations",remaining);
     }
 }

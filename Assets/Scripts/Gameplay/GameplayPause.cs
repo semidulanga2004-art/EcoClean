@@ -58,7 +58,7 @@ public sealed class GameplayPause : MonoBehaviour
 
         bool beach = gameObject.scene.name == "Beach";
         string level = beach ? "Beach" : gameObject.scene.name == "City" ? "City" : "Park";
-        var sheet = Box(shade,"Instructions",0,0,790,beach ? 786 : 530,Dark,32);
+        var sheet = Box(shade,"Instructions",0,0,790,beach ? 830 : 530,Dark,32);
         controls = sheet.gameObject;
         float y = sheet.sizeDelta.y / 2 - 62;
         Label(sheet,level + " controls",0,y,700,64,42,Paper);
@@ -78,6 +78,7 @@ public sealed class GameplayPause : MonoBehaviour
         Row("Esc","Pause, go back or continue");
         if (beach)
         {
+            Row("B","Switch basket mode when empty");
             Row("C","Dive or surface");
             Row("Space","Leave shallow water or brake boat");
             Row("Hold E","Board or leave the boat");

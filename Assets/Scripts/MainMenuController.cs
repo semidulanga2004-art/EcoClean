@@ -94,6 +94,12 @@ public class MainMenuController : MonoBehaviour
         leaving = false;
         if (!quit)
         {
+            if (EcoProgressSave.ParkComplete)
+            {
+                SceneManager.LoadScene("WorldMap");
+                yield break;
+            }
+
             GameRunProgress.Reset();
             SceneManager.LoadScene(gameplaySceneName);
             yield break;

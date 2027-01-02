@@ -14,6 +14,8 @@ public sealed class WastePickupController : MonoBehaviour
     private SortingBin[] bins;
     private WasteItem held;
     private BeachBasket basket;
+    private bool basketMode = true;
+    private bool UsingBasket => basket != null && basketMode;
     internal bool HasItem => held || basket?.HasItems == true;
     private SeaCleanup sea;
     private const float LiftTime = .42f, TossTime = .38f;
@@ -36,7 +38,7 @@ public sealed class WastePickupController : MonoBehaviour
 
     internal bool HasSortingTarget()
     {
-        if (basket != null)
+        if (UsingBasket)
             return basket.Busy || (basket.HasItems && Nearest(bins)) || (basket.HasRoom && Nearest(items));
         return held ? Nearest(bins) != null : Nearest(items) != null;
     }
@@ -126,7 +128,12 @@ public sealed class WastePickupController : MonoBehaviour
             return;
         }
 
-        if (basket != null)
+        if (basket != null && !HasItem && Keyboard.current?.bKey.wasPressedThisFrame == true)
+        {
+            basketMode = !basketMode;
+            if (manager.feedbackText) manager.feedbackText.text = basketMode ? "Basket on" : "Single item";
+        }
+        if (UsingBasket)
         {
             prompt.text = basket.Interact(basket.HasRoom ? Nearest(items) : null,
                 basket.HasItems ? Nearest(bins) : null,pressed,effects,pickup);
@@ -205,7 +212,7 @@ public sealed class WastePickupController : MonoBehaviour
     }
 
     private bool MatchesHeld(SortingBin bin) => held && held.category == bin.acceptsCategory &&
-        held.area == bin.area && held.cityZone == bin.cityZone;
+        (basket != null || (held.area == bin.area && held.cityZone == bin.cityZone));
 
     private T Nearest<T>(T[] candidates) where T : MonoBehaviour
     {
@@ -224,7 +231,7 @@ public sealed class WastePickupController : MonoBehaviour
             float distance = delta.x * delta.x + delta.z * delta.z;
             if (distance > reach * reach || (candidate is WasteItem item && !manager.CanCollect(item))) continue;
             // Prefer a reachable matching bin even when a different bin is closer.
-            bool matches = candidate is SortingBin bin && (basket != null
+            bool matches = candidate is SortingBin bin && (UsingBasket
                 ? basket.AcceptsCargo(bin)
                 : MatchesHeld(bin));
             if ((foundMatch && !matches) || (matches == foundMatch && distance > best)) continue;

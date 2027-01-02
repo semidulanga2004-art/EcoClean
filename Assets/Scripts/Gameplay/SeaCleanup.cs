@@ -46,6 +46,7 @@ public sealed class SeaCleanup : MonoBehaviour
     internal void Initialize(Boat vessel)
     {
         boat = vessel;
+        gameObject.AddComponent<BeachSoundscape>();
         player = GetComponent<PlayerMovement>();
         bins = FindObjectsByType<SortingBin>(FindObjectsSortMode.None);
         outfit = gameObject.AddComponent<DiveOutfit>();
